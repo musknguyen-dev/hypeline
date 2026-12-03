@@ -102,10 +102,8 @@ export async function contractReady() {
   return deployed;
 }
 
-// ---- Address Lookup Table instructions, encoded by hand.
-// web3.js encodes the u64 slot through @solana/codecs-numbers, whose hoisted
-// version differs between installs; on the Linux image that produced data the
-// ALT program rejects ("invalid instruction data"). Node's Buffer is exact.
+// ---- Address Lookup Table instructions, encoded by hand with Node's Buffer
+// (byte-identical to web3.js, without depending on its u64 codec package).
 const ALT_PROGRAM = new PublicKey("AddressLookupTab1e1111111111111111111111111");
 const u32le = (n: number) => {
   const b = Buffer.alloc(4);
@@ -210,14 +208,18 @@ export async function ensureMarket(marketId: number, pmMarket: string): Promise<
     ata(USDC_MINT, acct!.authority), EXCHANGE_ID, ED25519, ComputeBudgetProgram.programId, spl.ASSOCIATED_TOKEN_PROGRAM_ID,
   ];
   let alt: PublicKeyT | null = null;
-  for (let attempt = 1; attempt <= 4 && !alt; attempt++) {
-    const slot = await connection.getSlot("processed");
+  for (let attempt = 1; attempt <= 6 && !alt; attempt++) {
+    // a slot a few behind "confirmed": every RPC node behind the load balancer has seen it, and it stays
+    // valid for the ~512 slots the ALT program accepts (a "processed" slot can be ahead of the node that simulates)
+    const slot = Math.max(0, (await connection.getSlot("confirmed")) - 8 - 4 * attempt);
     const [createIx, key] = createLookupTableIx(keeper.publicKey, slot);
     try {
       await sendLegacy([createIx, extendLookupTableIx(key, keeper.publicKey, fixed)]);
       alt = key;
     } catch (e) {
-      if (attempt === 4 || !/not a recent slot|blockhash|429/i.test((e as Error).message)) throw e;
+      // the ALT program reports a stale / future slot as InvalidInstructionData ("… is not a recent slot" in the logs)
+      const logs = ((e as { logs?: string[] }).logs ?? []).join(" ");
+      if (attempt === 6 || !/not a recent slot|invalid instruction data|blockhash|429/i.test(`${(e as Error).message} ${logs}`)) throw e;
       await new Promise((res) => setTimeout(res, 1200 * attempt));
     }
   }
