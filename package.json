@@ -1,0 +1,31 @@
+{
+  "name": "hypeline",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Prediction markets on rising YouTube creators, priced by the pm-AMM on Solana.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w @hypeline/server",
+    "dev:web": "npm run dev -w @hypeline/web",
+    "build": "npm run build -w @hypeline/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p apps/server && tsc -p apps/web --noEmit",
+    "check": "tsc -p apps/server --noEmit && tsc -p apps/web --noEmit && npm run lint -w apps/web && vitest run"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.0.0",
+    "@pm-amm/sdk": "^0.2.0",
+    "@solana/spl-token": "^0.4.0",
+    "@solana/web3.js": "^1.98.0",
+    "bs58": "^6.0.0",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0",
+    "@types/node": "^22.0.0"
+  }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "hypeline-exchange"
+version = "0.1.0"
+edition = "2021"
+description = "Hypeline order-book settlement: signed orders, delegate-based atomic fills, merge via pm-AMM redeem_pair, AMM routing"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+no-entrypoint = []
+
+[dependencies]
+solana-program = "2.2"
+
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = 3

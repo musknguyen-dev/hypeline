@@ -1,0 +1,13 @@
+{
+  // Deploy (account nguyennhap2696): XDG_CONFIG_HOME=C:/Users/lesti/.wrangler-steve npx wrangler@4 deploy
+  "name": "hypeline",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "hypeline.stevenguyenbt.dev", "custom_domain": true }],
+  "vars": {
+    // the Railway service's public URL (set after the first Railway deploy)
+    "BACKEND_URL": "https://REPLACE_ME.up.railway.app"
+  },
+  "observability": { "enabled": true }
+}

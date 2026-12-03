@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+engine/target
+**/*.db
+**/*.db-*
+**/.env
+**/keeper-wallet.json
+**/treasury-wallet.json
+.git

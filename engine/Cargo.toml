@@ -1,0 +1,26 @@
+[package]
+name = "hypeline-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Hypeline order-book matching engine (price-time priority, merge matching, AMM-aware routing)"
+publish = false
+
+[lib]
+name = "engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hypeline-engine"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

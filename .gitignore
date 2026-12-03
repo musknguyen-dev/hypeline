@@ -1,0 +1,14 @@
+node_modules
+dist
+*.db
+*.db-*
+.env
+keeper-wallet.json
+treasury-wallet.json
+*.local
+.DS_Store
+programs/*/program-keypair.json
+programs/*/target
+engine/target
+.wrangler
+deploy/seed/
