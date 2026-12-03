@@ -19,6 +19,8 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const res = await fetch(`/api${path}`, {
     credentials: "include",
+    // live data: never reuse a browser-cached response (the CDN may stretch max-age to hours)
+    cache: "no-store",
     ...init,
     headers: { ...(init?.json !== undefined ? { "content-type": "application/json" } : {}), ...init?.headers },
     body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,

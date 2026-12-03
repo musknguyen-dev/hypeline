@@ -28,6 +28,14 @@ export default {
 
     const out = new Response(res.body, res);
     if (immutable && res.ok) out.headers.set("cache-control", "public, max-age=31536000, immutable");
+    // pages must never be kept by the browser: after a deploy they point at new hashed assets
+    else if ((out.headers.get("content-type") ?? "").includes("text/html")) out.headers.set("cache-control", "no-cache");
+    else {
+      // the zone's "Browser Cache TTL" would stretch a short public max-age (live market data) to hours;
+      // Cloudflare leaves private / no-store responses alone, so keep the backend's TTL but mark it private
+      const cc = res.headers.get("cache-control");
+      out.headers.set("cache-control", cc ? (cc.includes("public") ? cc.replace("public", "private") : cc.includes("private") || cc.includes("no-") ? cc : `private, ${cc}`) : "no-store");
+    }
     // redirects from the backend must point back at this domain
     const loc = out.headers.get("location");
     if (loc && loc.startsWith(backend.origin)) out.headers.set("location", loc.replace(backend.origin, url.origin));
