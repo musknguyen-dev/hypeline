@@ -102,6 +102,52 @@ export async function contractReady() {
   return deployed;
 }
 
+// ---- Address Lookup Table instructions, encoded by hand.
+// web3.js encodes the u64 slot through @solana/codecs-numbers, whose hoisted
+// version differs between installs; on the Linux image that produced data the
+// ALT program rejects ("invalid instruction data"). Node's Buffer is exact.
+const ALT_PROGRAM = new PublicKey("AddressLookupTab1e1111111111111111111111111");
+const u32le = (n: number) => {
+  const b = Buffer.alloc(4);
+  b.writeUInt32LE(n);
+  return b;
+};
+const u64le = (n: number | bigint) => {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64LE(BigInt(n));
+  return b;
+};
+
+/** CreateLookupTable (index 0): [u32 0][u64 recent slot][u8 bump]; the table address is a PDA of (authority, slot). */
+export function createLookupTableIx(authority: PublicKeyT, slot: number): [TxIx, PublicKeyT] {
+  const [table, bump] = PublicKey.findProgramAddressSync([authority.toBuffer(), u64le(slot)], ALT_PROGRAM);
+  const ix = new TransactionInstruction({
+    programId: ALT_PROGRAM,
+    keys: [
+      { pubkey: table, isSigner: false, isWritable: true },
+      { pubkey: authority, isSigner: true, isWritable: false },
+      { pubkey: authority, isSigner: true, isWritable: true }, // payer
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.concat([u32le(0), u64le(slot), Buffer.from([bump])]),
+  });
+  return [ix, table];
+}
+
+/** ExtendLookupTable (index 2): [u32 2][u64 count][32-byte keys…]. */
+export function extendLookupTableIx(table: PublicKeyT, authority: PublicKeyT, addresses: PublicKeyT[]): TxIx {
+  return new TransactionInstruction({
+    programId: ALT_PROGRAM,
+    keys: [
+      { pubkey: table, isSigner: false, isWritable: true },
+      { pubkey: authority, isSigner: true, isWritable: false },
+      { pubkey: authority, isSigner: true, isWritable: true }, // payer
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.concat([u32le(2), u64le(addresses.length), ...addresses.map((a) => a.toBuffer())]),
+  });
+}
+
 async function sendLegacy(ixs: TxIx[]) {
   return web3.sendAndConfirmTransaction(connection, new web3.Transaction().add(...ixs), [keeper], { commitment: "confirmed" });
 }
@@ -166,9 +212,9 @@ export async function ensureMarket(marketId: number, pmMarket: string): Promise<
   let alt: PublicKeyT | null = null;
   for (let attempt = 1; attempt <= 4 && !alt; attempt++) {
     const slot = await connection.getSlot("processed");
-    const [createIx, key] = AddressLookupTableProgram.createLookupTable({ authority: keeper.publicKey, payer: keeper.publicKey, recentSlot: slot });
+    const [createIx, key] = createLookupTableIx(keeper.publicKey, slot);
     try {
-      await sendLegacy([createIx, AddressLookupTableProgram.extendLookupTable({ lookupTable: key, authority: keeper.publicKey, payer: keeper.publicKey, addresses: fixed })]);
+      await sendLegacy([createIx, extendLookupTableIx(key, keeper.publicKey, fixed)]);
       alt = key;
     } catch (e) {
       if (attempt === 4 || !/not a recent slot|blockhash|429/i.test((e as Error).message)) throw e;
