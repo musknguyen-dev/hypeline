@@ -874,7 +874,9 @@
       "no_open_vote": "No hay ninguna votación abierta."
     },
     "dismissedTitle": "Votación descartada automáticamente.",
-    "dismissedSub": "La alerta del {{date}} se revisó y se descartó: el crecimiento era orgánico (por ejemplo, YouTube actualizando sus contadores para muchos videos a la vez, o un público más amplio que da menos me gusta), no vistas compradas. Nadie había votado, así que el trading se reanudó."
+    "dismissedSub": "La alerta del {{date}} se revisó y se descartó: el crecimiento era orgánico (por ejemplo, YouTube actualizando sus contadores para muchos videos a la vez, o un público más amplio que da menos me gusta), no vistas compradas. Nadie había votado, así que el trading se reanudó.",
+    "flaggedNoVotersTitle": "Marcado: el crecimiento no parece orgánico.",
+    "flaggedNoVotersSub": "El motor de integridad puntúa este mercado con {{score}}/100. Nadie había operado aún, así que no hizo falta votar: el trading sigue abierto y, si la alerta sigue en pie al cierre, el mercado se resuelve NO por la regla de conteo orgánico."
   },
   "footer": {
     "product": "Producto",

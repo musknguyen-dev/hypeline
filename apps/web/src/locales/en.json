@@ -874,7 +874,9 @@
       "no_open_vote": "There is no open vote."
     },
     "dismissedTitle": "Vote dismissed automatically.",
-    "dismissedSub": "The flag raised on {{date}} was re-checked and cleared: the growth was organic (for example YouTube refreshing its counters for many videos at once, or a broader audience liking less), not bought views. Nobody had voted, so trading resumed."
+    "dismissedSub": "The flag raised on {{date}} was re-checked and cleared: the growth was organic (for example YouTube refreshing its counters for many videos at once, or a broader audience liking less), not bought views. Nobody had voted, so trading resumed.",
+    "flaggedNoVotersTitle": "Flagged: growth doesn't look organic.",
+    "flaggedNoVotersSub": "The integrity engine scores this market {{score}}/100. Nobody had traded yet, so no vote was needed: trading stays open and, if the flag still stands at the deadline, the market resolves NO under the organic-counts rule."
   },
   "footer": {
     "product": "Product",

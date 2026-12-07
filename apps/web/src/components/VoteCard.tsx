@@ -21,16 +21,20 @@ export function VoteCard({ m }: { m: MarketFull }) {
   const [rules, setRules] = useState(false);
   const v = m.vote;
   if (!v) return null;
-  // closed automatically: the spike was a platform-wide YouTube counter refresh, not bought views
-  if (v.basis === ("dismissed" as VoteView["basis"]))
+  // closed automatically: either the flag was re-checked and cleared, or nobody had traded so there was no one
+  // to ask (then the market stays flagged and the organic-counts rule applies at resolution)
+  if (v.basis === ("dismissed" as VoteView["basis"])) {
+    const stillFlagged = m.integrity.level === "flagged";
     return (
-      <div className="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-4 py-3 text-xs text-fg-2 ring-1 ring-inset ring-line">
-        <Info className="mt-0.5 size-4 shrink-0 text-accent" />
+      <div className={cx("flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs text-fg-2 ring-1 ring-inset", stillFlagged ? "bg-no-soft/40 ring-no/25" : "bg-surface-2 ring-line")}>
+        {stillFlagged ? <ShieldAlert className="mt-0.5 size-4 shrink-0 text-no" /> : <Info className="mt-0.5 size-4 shrink-0 text-accent" />}
         <span>
-          <span className="font-semibold text-fg">{t("vote.dismissedTitle")}</span> {t("vote.dismissedSub", { date: fmtDate(v.openedTs) })}
+          <span className="font-semibold text-fg">{stillFlagged ? t("vote.flaggedNoVotersTitle") : t("vote.dismissedTitle")}</span>{" "}
+          {stillFlagged ? t("vote.flaggedNoVotersSub", { score: m.integrity.score }) : t("vote.dismissedSub", { date: fmtDate(v.openedTs) })}
         </span>
       </div>
     );
+  }
   const open = v.status === "open" && now < v.endsTs;
   const tl = v.tally;
   const total = tl.continueWeight + tl.refundWeight;
