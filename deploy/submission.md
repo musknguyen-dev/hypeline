@@ -1,45 +1,58 @@
+**▶ Demo video (2:20):** https://media.stevenguyenbt.dev/hypeline/hypeline-demo.mp4
+**Live app:** https://hypeline.stevenguyenbt.dev. Click Connect → Play instantly for a funded guest wallet and trade in about 30 s.
+
 ## The problem
-YouTube is a $50B+ creator economy, and fans already speculate in the comments ("this hits 10M by Friday"). There is no market for it. Creator milestones are fast, global and settle on public data, which makes them ideal for prediction markets. They also have one fatal flaw: views can be bought. A naive "will it hit 1M views" market is a money printer for anyone with a view bot.
+YouTube creators are a $50B+ economy, and fans already bet in the comments ("this hits 10M by Friday"). Nobody has built a market for it, for one reason: views can be bought. A naive "will it hit 1M views" market pays whoever owns a view bot.
 
 ## What Hypeline does
-Paste any YouTube link and you get a live market in about 30 seconds. A growth model fitted to the video's own history suggests fair targets with an opening probability.
-
-**Four market types**
+Paste any YouTube link and a market is live in seconds. A growth model fitted to that video's history suggests fair targets and an opening price.
 - **Video views**: will this video reach 1M views by Dec 10?
-- **Channel subscribers**: targets respect YouTube's 3-significant-figure rounding
-- **Channel total views**: exact lifetime counts, far too big to fake profitably
-- **Head-to-head**: video A vs video B, which has more views at the deadline (MV battles, creator rivalries)
+- **Channel subscribers**: uses YouTube's 3-significant-figure rounding.
+- **Channel total views**: exact, and too big to fake profitably.
+- **Head-to-head**: video A vs video B, settled on the margin A − B (MV battles, creator rivalries).
 
-Markets on the same question at different milestones or deadlines collapse into one **multi-outcome card**, like an options chain for a video.
+Markets on the same question at different milestones or deadlines are grouped into one **multi-outcome card**, like an options chain for a video.
 
-## An oracle that is built to catch fakes
-- **Tamper-evident data.** Snapshots are taken every 15 min (faster near the deadline). Each one is SHA-256 hash-chained to the last, and the chain head is anchored on Solana every hour with SPL Memo. Anyone can verify the chain or export it as CSV.
-- **Integrity engine.** It scores every market 0–100 on view-velocity spikes, like and comment ratios that collapse during a burst, subscriber jumps with no matching views, and audit purges where views go down. A cross-video detector recognises platform-wide counter refreshes (many unrelated videos jumping at once) so organic catch-ups never cause false alarms.
-- **Manipulation-resistant lifecycle.** Trading closes before the deadline. An audit window then re-measures after YouTube purges invalid views, and the lower count wins.
-- **Traders decide flagged markets.** A flagged market pauses and goes to a √volume-weighted vote among the traders who were already in. They either continue or cancel, and a cancel refunds everyone on-chain.
-- **Skin in the game.** Listers post a bond that is slashed on confirmed manipulation. Anyone can dispute a proposed outcome with a bond and be rewarded if they're right.
+## An oracle built to catch fakes
+- **Tamper-evident data.** Snapshots are taken every 15 min. Each is SHA-256 hash-chained to the last, and the chain is anchored on Solana every hour with SPL Memo. Anyone can verify it or export it as CSV.
+- **Integrity engine (0–100).** It flags velocity spikes, likes and comments that don't keep up with a view burst (measured against the video's own recent rate), and audit purges. It also skips YouTube-wide counter refreshes, when many unrelated videos jump in the same round.
+- **Fair settlement.** Trading closes before the deadline, and the count is re-measured after YouTube purges invalid views. A flagged market settles NO. Traders already in can instead vote, weighted by √volume, to cancel, and a cancel refunds everyone on-chain.
+- **Skin in the game.** Listers post a bond that is slashed for manipulation. Anyone can dispute a proposed outcome with a bond.
+
+## Why the pm-AMM
+Every market here has a hard deadline and a binary outcome. That is exactly what Paradigm's pm-AMM is designed for.
+- **Liquidity is there from the first second.** A market on a brand-new video has no order book yet.
+- **Liquidity tightens toward expiry.** It scales with √(T−t), which keeps LP losses uniform over the market's life instead of letting informed traders drain LPs at the end, as a CPMM would.
+- **Price = probability.** The chance shown to users is exactly the price.
+- **No market maker to run.** LMSR needs a subsidy; a pure order book needs makers who don't exist yet for a 7-day video market.
+
+We integrate the pm-AMM as the core of trading:
+- Pool creation and seed on listing.
+- Buy, sell and claim.
+- LP deposits ("boost liquidity") and `redeem_pair`.
+- The order book shows pool depth as "AMM" levels.
+- Market orders route to whichever is cheaper, the book or the pool, so a sell always fills.
 
 ## Trading on Solana
-- **pm-AMM by PREDICT** (Paradigm's prediction-market AMM) provides liquidity from the first second. Prices are probabilities, anyone can LP, and creators can boost a pool at listing.
-- **Hybrid order book.** Users sign orders off-chain for free. A **Rust matching engine** runs price-time priority and routes each fill to whichever is cheaper, the book or the AMM, so a sell always fills. A YES seller and a NO seller are matched by merging the pair through `redeem_pair`.
-- **Custom on-chain exchange program** (`DKBKuburf46ppdQ9SS1AP5nDkzxGd2GH5to1drLdSngA`, devnet). It verifies every ed25519-signed order, enforces limit price, size, expiry, cancel-all nonces and market pauses, tracks fills against replay, and settles each match atomically through capped SPL delegate approvals. Funds never leave the user's wallet until a fill, and nobody pays slippage beyond their signed price.
-- **Fees:** 1% taker and 0% maker on book fills.
+- **Hybrid order book.** Orders are signed off-chain for free, and a **Rust matching engine** matches them by price-time priority. A YES seller and a NO seller are matched by merging the pair.
+- **On-chain exchange program** (`DKBKuburf46ppdQ9SS1AP5nDkzxGd2GH5to1drLdSngA`). It verifies every ed25519 order, enforces price, size, expiry, cancel-all nonces and pauses, blocks replays, and settles each match atomically through capped SPL approvals. Funds stay in the user's wallet until a fill, and no fill is ever worse than the signed price.
+- **Fees.** 1% taker and 0% maker on the book; the AMM keeps its own 2%.
 
-## A creator economy, not just a casino
-Creators can verify their channel and earn **40% of Hypeline's fee share** from markets about them. That share is held in escrow per "mission" and paid out only if the milestone is hit cleanly, with tiers and streak multipliers. Paying out only on organic hits gives creators a reason to grow their audience honestly instead of buying views. Listers earn 10% of the fee share.
+## Creators earn when they grow honestly
+A verified channel earns **40% of Hypeline's fee share** from markets about it. The share is held in escrow per "mission" and paid only if the milestone is hit cleanly, with tiers and streaks on top. Buying views costs the creator their own reward. Listers earn 10%.
 
-## Onboarding that doesn't scare people off
-- Connect Phantom or Solflare and sign in once (Sign-In With Solana), or start with a **one-tap guest wallet**.
-- Gas is sponsored by the keeper.
-- Deposits: devnet SOL → mUSDC, a free daily drip, or a direct transfer.
-- Fully localised in EN / ES / PT / ZH / KO, with a mobile-first UI.
+## Onboarding
+- Phantom or Solflare with Sign-In With Solana, or a one-tap guest wallet. Gas is sponsored.
+- Deposits: devnet SOL → mUSDC, a free daily drip, or a transfer.
+- Mobile-first UI in EN / ES / PT / ZH / KO.
+
+## Numbers so far (devnet, since launch)
+- 29 markets, 14 of them on real YouTube videos and channels.
+- 129 trades, 289.5 mUSDC volume, 5.32 mUSDC of fees split on-chain.
+- 71 oracle records written to Solana (all confirmed).
+- 17 integrity votes: 11 continued, 5 refunded.
 
 ## Built during the hackathon
-Everything in this submission was built during the hackathon:
-- the web app and API
-- the keeper and oracle
-- the integrity engine
-- the Rust matching engine
-- the on-chain exchange program
+Everything here was built during the hackathon: the web app, the API, the keeper and oracle, the integrity engine, the Rust matching engine and the exchange program. It runs on Solana devnet with mUSDC.
 
-It runs on Solana devnet with mUSDC. Open-source components used: `@pm-amm/sdk` (PREDICT), `@solana/web3.js` / SPL Token, wallet-adapter and `get-video-id`.
+Open-source components: `@pm-amm/sdk` (PREDICT), `@solana/web3.js` / SPL Token, wallet-adapter and `get-video-id`.

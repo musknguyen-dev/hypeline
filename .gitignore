@@ -12,3 +12,4 @@ programs/*/target
 engine/target
 .wrangler
 deploy/seed/
+deploy/demo/

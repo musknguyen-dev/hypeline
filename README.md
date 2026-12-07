@@ -7,6 +7,10 @@
 
 Built for the Solana Foundation **Perps & Prediction Markets** hackathon (Dec 2026) on top of PREDICT's open [pm-AMM](https://predict-pm-amm.dev).
 
+**▶ [Demo video (2:20)](https://media.stevenguyenbt.dev/hypeline/hypeline-demo.mp4)** · **[Live app](https://hypeline.stevenguyenbt.dev)**: Connect → *Play instantly* gives you a funded guest wallet.
+
+[![Hypeline demo](https://media.stevenguyenbt.dev/hypeline/hypeline-demo-poster.jpg)](https://media.stevenguyenbt.dev/hypeline/hypeline-demo.mp4)
+
 ## Why it exists
 
 Creator-growth markets today only cover mega creators (MrBeast view counts on Polymarket) or opaque AI "mindshare" scores. Nobody prices the **long tail of rising creators**, and every view-count market has the same weak spot: **bought views**. Hypeline does two things:
