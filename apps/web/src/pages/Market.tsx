@@ -21,6 +21,7 @@ import { FeesCard } from "../components/FeesCard";
 import { OrderBook } from "../components/OrderBook";
 import { LiquidityCard } from "../components/LiquidityCard";
 import { VoteCard } from "../components/VoteCard";
+import { XLogo, XPostCard, XSourceCheck } from "../components/x";
 import { useVideoPlayer } from "../components/VideoPlayer";
 import { useNavVisibleState } from "../lib/navVisibility";
 import { marketState } from "../vendor/pm-amm-helpers";
@@ -86,7 +87,7 @@ function MarketView({ m }: { m: MarketFull }) {
   const isVideo = m.type === "video_views" || m.type === "video_duel";
   const first = m.history[0]?.price ?? m.modelProbability;
   const delta = livePrice - first;
-  const ytUrl = isVideo ? `https://www.youtube.com/watch?v=${m.targetId}` : `https://www.youtube.com/channel/${m.targetId}`;
+  const ytUrl = m.x ? m.x.url : isVideo ? `https://www.youtube.com/watch?v=${m.targetId}` : `https://www.youtube.com/channel/${m.targetId}`;
   const sim = isSimTarget(m.targetId);
   const player = useVideoPlayer();
   const navShown = useNavVisibleState();
@@ -146,7 +147,7 @@ function MarketView({ m }: { m: MarketFull }) {
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               <StatusBadge status={m.status} outcome={m.outcome} />
               <Badge>
-                {m.type === "video_duel" ? <Swords className="size-3" /> : m.type === "channel_subs" ? <Users className="size-3" /> : <Eye className="size-3" />}
+                {m.x ? <XLogo size={11} /> : m.type === "video_duel" ? <Swords className="size-3" /> : m.type === "channel_subs" ? <Users className="size-3" /> : <Eye className="size-3" />}
                 {t(`type.${m.type}`)}
               </Badge>
               <IntegrityBadge level={m.integrity.level} score={m.integrity.score} />
@@ -181,7 +182,7 @@ function MarketView({ m }: { m: MarketFull }) {
               </span>
               {!sim && (
                 <a href={ytUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
-                  {t("detail.watch")} <ExternalLink className="size-3" />
+                  {m.x ? (m.x.kind === "x_post" ? t("x.openPost") : t("x.openProfile")) : t("detail.watch")} <ExternalLink className="size-3" />
                 </a>
               )}
             </div>
@@ -190,7 +191,15 @@ function MarketView({ m }: { m: MarketFull }) {
 
         {m.vote && <VoteCard m={m} />}
 
-        {/* live YouTube stats */}
+        {/* X: the post / account as on X, and the two-source data check */}
+        {m.x && (
+          <div className="space-y-2">
+            <XPostCard m={m} stats={m.stats} />
+            {m.x.kind === "x_post" && <XSourceCheck series={m.series} />}
+          </div>
+        )}
+
+        {/* live YouTube / X stats */}
         <StatsPanel stats={m.stats} series={m.series} type={m.type} versus={m.versus?.stats ?? null} versusSeries={m.versusSeries} />
 
         {/* proposed / disputed banner */}

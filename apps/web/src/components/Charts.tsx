@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, Gauge, MessageCircle, ThumbsUp, TrendingDown, TrendingUp, Users, Zap } from "lucide-react";
+import { Bookmark, Eye, Gauge, Heart, MessageCircle, Repeat2, ThumbsUp, TrendingDown, TrendingUp, Users, Zap } from "lucide-react";
 import type { MarketType, Snapshot, TargetStats } from "@hypeline/shared";
 import { fmtCompact, fmtDuration, fmtInt, nowSecs } from "../lib/format";
 import { PolyChart } from "./PolyChart";
@@ -104,8 +104,13 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
   );
 }
 
-type Metric = "views" | "likes" | "comments" | "subs";
-const METRIC_COLOR: Record<Metric, string> = { views: "var(--accent)", likes: "#f43f5e", comments: "#f59e0b", subs: "#22c1a5" };
+type Metric = "views" | "likes" | "comments" | "subs" | "reposts" | "bookmarks";
+const METRIC_COLOR: Record<Metric, string> = { views: "var(--accent)", likes: "#f43f5e", comments: "#f59e0b", subs: "#22c1a5", reposts: "#00ba7c", bookmarks: "#1d9bf0" };
+const pickMetric = (s: Snapshot, k: Metric) => (k === "reposts" ? (s.reposts ?? 0) : k === "bookmarks" ? (s.bookmarks ?? 0) : s[k]);
+const isXPostType = (t: MarketType) => t === "x_post_likes" || t === "x_post_reposts" || t === "x_post_views";
+/** Chart / tile label of a counter: X calls comments "replies" and subscribers "followers". */
+const metricKey = (type: MarketType, k: Metric) =>
+  type.startsWith("x_") ? (k === "comments" ? "x.stat.comments" : k === "subs" ? "x.stat.followers" : `x.stat.${k}`) : `stats.${k}`;
 
 /** The target's YouTube counts over time, with the market target + deadline. A head-to-head plots both videos. */
 export function MetricsChart({
@@ -126,14 +131,23 @@ export function MetricsChart({
   const { t } = useTranslation();
   const { range, setRange, tabs } = useRange();
   const duel = type === "video_duel";
-  const main: Metric = type === "channel_subs" ? "subs" : "views";
-  const candidates: Metric[] = type === "video_views" || duel ? ["views", "likes", "comments"] : type === "channel_views" ? ["views", "subs"] : ["subs", "views"];
-  const metrics = candidates.filter((k) => k === main || series.some((s) => s[k] > 0));
+  const main: Metric =
+    type === "channel_subs" || type === "x_followers" ? "subs" : type === "x_post_likes" ? "likes" : type === "x_post_reposts" ? "reposts" : "views";
+  const candidates: Metric[] = isXPostType(type)
+    ? ["likes", "reposts", "views", "comments", "bookmarks"]
+    : type === "x_followers"
+      ? ["subs"]
+      : type === "video_views" || duel
+        ? ["views", "likes", "comments"]
+        : type === "channel_views"
+          ? ["views", "subs"]
+          : ["subs", "views"];
+  const metrics = candidates.filter((k) => k === main || series.some((s) => pickMetric(s, k) > 0));
   const [metric, setMetric] = useState<Metric>(main);
   const now = nowSecs();
   const from = range === "all" ? (series[0]?.ts ?? createdTs) : now - RANGE_SECS[range];
-  const pts = series.filter((s) => s.ts >= from).map((s) => ({ ts: s.ts, v: s[metric] }));
-  const ptsB = duel ? (versusSeries ?? []).filter((s) => s.ts >= from).map((s) => ({ ts: s.ts, v: s[metric] })) : [];
+  const pts = series.filter((s) => s.ts >= from).map((s) => ({ ts: s.ts, v: pickMetric(s, metric) }));
+  const ptsB = duel ? (versusSeries ?? []).filter((s) => s.ts >= from).map((s) => ({ ts: s.ts, v: pickMetric(s, metric) })) : [];
   const isMain = metric === main;
   const toDeadline = isMain && range === "all";
   const lastA = pts[pts.length - 1]?.v;
@@ -141,7 +155,7 @@ export function MetricsChart({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <SlideTabs value={metric} onChange={setMetric} items={metrics.map((m) => ({ value: m, label: t(`stats.${m}`) }))} />
+        <SlideTabs value={metric} onChange={setMetric} items={metrics.map((m) => ({ value: m, label: t(metricKey(type, m)) }))} />
         {pts.length > 0 &&
           (duel ? (
             <span className="text-sm tabular">
@@ -171,7 +185,7 @@ export function MetricsChart({
                   { key: "a", label: `A · ${t(`stats.${metric}`)}`, color: "var(--accent)", points: pts, area: false },
                   { key: "b", label: `B · ${t(`stats.${metric}`)}`, color: "#f97316", points: ptsB, area: false },
                 ]
-              : [{ key: metric, label: t(`stats.${metric}`), color: METRIC_COLOR[metric], points: pts, area: true }]
+              : [{ key: metric, label: t(metricKey(type, metric)), color: METRIC_COLOR[metric], points: pts, area: true }]
           }
           refY={isMain && !duel ? [{ v: threshold, label: `${t("detail.target")} ${fmtCompact(threshold)}`, color: "var(--yes)" }] : []}
           refX={toDeadline ? [{ ts: deadlineTs, label: t("detail.deadline"), color: "var(--accent-2)" }] : []}
@@ -234,13 +248,34 @@ export function StatsPanel({ stats, series, type, versus, versusSeries }: { stat
   const h = stats.d24.hours || 24;
   const likeRate = stats.views > 0 ? stats.likes / stats.views : 0;
   const commentRate = stats.views > 0 ? stats.comments / stats.views : 0;
-  const perHour = stats.d24.hours > 0 ? (type === "channel_subs" ? stats.d24.subs : stats.d24.views) / stats.d24.hours : 0;
+  const d24main =
+    type === "channel_subs" || type === "x_followers"
+      ? stats.d24.subs
+      : type === "x_post_likes"
+        ? stats.d24.likes
+        : type === "x_post_reposts"
+          ? (stats.d24.reposts ?? 0)
+          : stats.d24.views;
+  const perHour = stats.d24.hours > 0 ? d24main / stats.d24.hours : 0;
   const perHourB = versus && versus.d24.hours > 0 ? versus.d24.views / versus.d24.hours : 0;
   const age = nowSecs() - stats.ts;
   const tailB = (versusSeries ?? []).slice(-30);
   type Tile = { k: string; label?: string; icon: ReactNode; value: number; delta: number; color: string; spark?: number[] };
-  const tiles: Tile[] =
-    type === "video_duel" && versus
+  const tiles: Tile[] = isXPostType(type)
+    ? [
+        { k: "likes", label: t("x.stat.likes"), icon: <Heart className="size-3" />, value: stats.likes, delta: stats.d24.likes, color: "#f91880" },
+        { k: "reposts", label: t("x.stat.reposts"), icon: <Repeat2 className="size-3" />, value: stats.reposts ?? 0, delta: stats.d24.reposts ?? 0, color: "#00ba7c" },
+        { k: "views", label: t("x.stat.views"), icon: <Eye className="size-3" />, value: stats.views, delta: stats.d24.views, color: "#3d5afe" },
+        { k: "comments", label: t("x.stat.comments"), icon: <MessageCircle className="size-3" />, value: stats.comments, delta: stats.d24.comments, color: "#1d9bf0" },
+        { k: "bookmarks", label: t("x.stat.bookmarks"), icon: <Bookmark className="size-3" />, value: stats.bookmarks ?? 0, delta: 0, color: "#7c3aed" },
+        { k: "subs", label: t("x.stat.followers"), icon: <Users className="size-3" />, value: stats.subs, delta: stats.d24.subs, color: "#14b8a6" },
+      ]
+    : type === "x_followers"
+    ? [
+        { k: "subs", label: t("x.stat.followers"), icon: <Users className="size-3" />, value: stats.subs, delta: stats.d24.subs, color: "#14b8a6" },
+        { k: "views", label: t("x.posts"), icon: <MessageCircle className="size-3" />, value: stats.views, delta: stats.d24.views, color: "#1d9bf0" },
+      ]
+    : type === "video_duel" && versus
       ? [
           { k: "views", label: `A · ${t("stats.views")}`, icon: <Eye className="size-3" />, value: stats.views, delta: stats.d24.views, color: "#3d5afe" },
           { k: "views", label: `B · ${t("stats.views")}`, icon: <Eye className="size-3" />, value: versus.views, delta: versus.d24.views, color: "#f97316", spark: tailB.map((s) => s.views) },
@@ -267,12 +302,27 @@ export function StatsPanel({ stats, series, type, versus, versusSeries }: { stat
   const shown = tiles.filter((x) => x.value > 0 || x.delta !== 0);
   return (
     <div className="glass rise overflow-hidden rounded-[22px]">
-      <div className={cx("grid grid-cols-2 divide-line [&>*]:border-line max-sm:[&>*:nth-child(odd)]:border-r max-sm:[&>*:nth-child(-n+2)]:border-b sm:divide-x", shown.length >= 4 ? "sm:grid-cols-4" : shown.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+      <div
+        className={cx(
+          "grid grid-cols-2 divide-line [&>*]:border-line max-sm:[&>*:nth-child(odd)]:border-r max-sm:[&>*:not(:nth-last-child(-n+2))]:border-b",
+          // six tiles (X posts) are too narrow in one row of the left column: two rows of three
+          shown.length >= 6
+            ? "sm:grid-cols-3 sm:[&>*:not(:nth-child(3n))]:border-r sm:[&>*:nth-child(-n+3)]:border-b"
+            : "sm:divide-x",
+          shown.length >= 6 ? "" : shown.length === 5 ? "sm:grid-cols-5" : shown.length >= 4 ? "sm:grid-cols-4" : shown.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
+        )}
+      >
         {shown.map((x, i) => (
-          <StatTile key={`${x.k}-${i}`} icon={x.icon} label={x.label ?? t(`stats.${x.k}`)} value={x.value} delta={x.delta} hours={h} color={x.color} spark={x.spark ?? tail.map((s) => s[x.k as Metric])} />
+          <StatTile key={`${x.k}-${i}`} icon={x.icon} label={x.label ?? t(`stats.${x.k}`)} value={x.value} delta={x.delta} hours={h} color={x.color} spark={x.spark ?? tail.map((s) => pickMetric(s, x.k as Metric))} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-xs">
+        {isXPostType(type) && stats.views > 0 && (
+          <>
+            <Rate icon={<Heart className="size-3" />} label={t("x.engagementRate")} value={`${(((stats.likes + (stats.reposts ?? 0) + stats.comments) / stats.views) * 100).toFixed(2)}%`} />
+            <Rate icon={<MessageCircle className="size-3" />} label={t("x.talkRate")} value={`${((stats.comments / Math.max(stats.likes, 1)) * 100).toFixed(1)}%`} />
+          </>
+        )}
         {(type === "video_views" || type === "video_duel") && stats.comments > 0 && (
           <>
             <Rate icon={<ThumbsUp className="size-3" />} label={t("stats.likeRate")} value={`${(likeRate * 100).toFixed(2)}%`} />

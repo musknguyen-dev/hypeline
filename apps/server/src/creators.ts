@@ -17,6 +17,7 @@ import * as chain from "./chain";
 import { db, logEvent, now } from "./db";
 import type { MarketRow } from "./markets";
 import { findOwnershipCode, isSim } from "./youtube";
+import { findXOwnershipCode } from "./x";
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS fee_ledger (
@@ -267,6 +268,7 @@ export async function checkVerification(channelId: string, wallet: string): Prom
   if (v.expires_ts < now()) return { ok: false, reason: "expired" };
   let method: string | null;
   if (isSim(channelId)) method = "simulation";
+  else if (channelId.startsWith("xu_")) method = await findXOwnershipCode(channelId, v.code);
   else method = await findOwnershipCode(channelId, v.code);
   if (!method) return { ok: false, reason: "not_found" };
   db.prepare(

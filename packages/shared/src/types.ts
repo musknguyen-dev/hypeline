@@ -1,4 +1,12 @@
-export type MarketType = "video_views" | "channel_subs" | "channel_views" | "video_duel";
+export type MarketType =
+  | "video_views"
+  | "channel_subs"
+  | "channel_views"
+  | "video_duel"
+  | "x_post_likes"
+  | "x_post_reposts"
+  | "x_post_views"
+  | "x_followers";
 
 /**
  * pending   – proposal accepted, waiting for on-chain creation
@@ -35,6 +43,16 @@ export interface Snapshot {
   likes: number;
   comments: number;
   subs: number;
+  /** X posts only: reposts, quotes and bookmarks */
+  reposts?: number;
+  quotes?: number;
+  bookmarks?: number;
+  /**
+   * X posts only: the like count read from a SECOND, independent source
+   * (X's embed / syndication service) in the same round. Null when that source
+   * did not answer. Lets anyone check the primary source was not tampered with.
+   */
+  altLikes?: number | null;
 }
 
 export interface YtVideo {
@@ -69,6 +87,77 @@ export interface YtChannel {
 
 export type YtTarget = YtVideo | YtChannel;
 
+export interface XMedia {
+  type: "photo" | "video" | "gif";
+  url: string; // image (photo) or poster frame (video / gif)
+  width: number;
+  height: number;
+}
+
+/** An X (Twitter) post, read from FxTwitter and cross-checked with X's syndication service. */
+export interface XPost {
+  kind: "x_post";
+  /** `xt_<post id>` */
+  id: string;
+  postId: string;
+  text: string;
+  /** `xu_<author user id>` */
+  authorId: string;
+  authorName: string;
+  handle: string;
+  authorAvatar: string | null;
+  verified: "blue" | "business" | "government" | null;
+  media: XMedia[];
+  /** quoted post, when this one quotes another */
+  quote: { handle: string; name: string; text: string } | null;
+  publishedAt: number;
+  likes: number;
+  reposts: number;
+  replies: number;
+  quotes: number;
+  bookmarks: number;
+  views: number | null;
+  authorFollowers: number;
+  altLikes: number | null;
+  available: boolean;
+}
+
+/** An X (Twitter) account. */
+export interface XAccount {
+  kind: "x_account";
+  /** `xu_<numeric user id>` */
+  id: string;
+  userId: string;
+  name: string;
+  handle: string;
+  avatar: string | null;
+  banner: string | null;
+  bio: string;
+  verified: "blue" | "business" | "government" | null;
+  publishedAt: number;
+  followers: number;
+  following: number;
+  posts: number;
+  available: boolean;
+}
+
+export type AnyTarget = YtTarget | XPost | XAccount;
+
+/** What the market card / page needs to draw an X post or account. */
+export interface XMeta {
+  kind: "x_post" | "x_account";
+  handle: string;
+  name: string;
+  avatar: string | null;
+  verified: "blue" | "business" | "government" | null;
+  text: string;
+  media: XMedia[];
+  quote: { handle: string; name: string; text: string } | null;
+  url: string;
+  publishedAt: number;
+  banner?: string | null;
+}
+
 export interface Timeline {
   createdTs: number;
   closeTs: number;
@@ -83,7 +172,15 @@ export type SignalKey =
   | "velocity_spike"
   | "audit_drop"
   | "sub_spike"
-  | "unavailable";
+  | "unavailable"
+  /** X: a burst of likes / reposts that brings no replies, quotes or bookmarks (bot engagement) */
+  | "x_mix"
+  /** X: likes / reposts jump while views barely move (engagement nobody saw) */
+  | "x_reach"
+  /** X: followers jump in one interval far above the account's usual pace */
+  | "follower_spike"
+  /** X: the two independent data sources disagree on the like count */
+  | "source_mismatch";
 
 export interface IntegritySignal {
   key: SignalKey;
@@ -105,12 +202,16 @@ export interface TargetStats {
   likes: number;
   comments: number;
   subs: number;
+  /** X posts only */
+  reposts?: number;
+  quotes?: number;
+  bookmarks?: number;
   ts: number;
-  d24: { views: number; likes: number; comments: number; subs: number; hours: number };
+  d24: { views: number; likes: number; comments: number; subs: number; reposts?: number; hours: number };
 }
 
 /** Where the oracle reads the counts from. */
-export type DataSource = "youtube_api" | "youtube_rss" | "simulation";
+export type DataSource = "youtube_api" | "youtube_rss" | "simulation" | "x_fxtwitter";
 
 /** Video B of a head-to-head market (video A is the market's own target). */
 export interface VersusDTO {
@@ -127,6 +228,8 @@ export interface MarketDTO {
   stats: TargetStats | null;
   /** head-to-head only: the other video */
   versus: VersusDTO | null;
+  /** X markets only: the post / account as it is drawn */
+  x?: XMeta | null;
   source: DataSource;
   id: number;
   pda: string | null;

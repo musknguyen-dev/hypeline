@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, Clock, Eye, ThumbsUp, TrendingUp, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Eye, Heart, Repeat2, ThumbsUp, TrendingUp, Users } from "lucide-react";
 import { marketPath } from "@hypeline/shared";
 import type { MarketListItem } from "../lib/api";
 import { fmtCompact, fmtDuration, nowSecs } from "../lib/format";
-import { ChannelLine, DuelBar, ProgressBar, useQuestion } from "./market";
-import { CountUp, cx, Thumb } from "./ui";
+import { ChannelLine, DuelBar, MarketThumb, ProgressBar, useQuestion } from "./market";
+import { CountUp, cx } from "./ui";
+
+/** 24 h change and total of the counter a market settles on. */
+const d24Of = (m: MarketListItem) => {
+  const s = m.stats!;
+  return m.type === "channel_subs" || m.type === "x_followers" ? s.d24.subs : m.type === "x_post_likes" ? s.d24.likes : m.type === "x_post_reposts" ? (s.d24.reposts ?? 0) : s.d24.views;
+};
+const totalOf = (m: MarketListItem) => {
+  const s = m.stats!;
+  return m.type === "channel_subs" || m.type === "x_followers" ? s.subs : m.type === "x_post_likes" ? s.likes : m.type === "x_post_reposts" ? (s.reposts ?? 0) : s.views;
+};
 
 const AUTOPLAY_MS = 7000;
 
 /** Most attractive live markets: featured first, then traded, then fast-growing. */
 export function pickFeatured(markets: MarketListItem[], n = 5) {
   const live = markets.filter((m) => m.status === "live");
-  const growth = (m: MarketListItem) => (m.stats ? (m.type === "channel_subs" ? m.stats.d24.subs : m.stats.d24.views) / Math.max(m.stats.views, 1) : 0);
+  const growth = (m: MarketListItem) => (m.stats ? d24Of(m) / Math.max(totalOf(m), 1) : 0);
   return [...live].sort((a, b) => b.volume - a.volume || b.traders - a.traders || growth(b) - growth(a) || b.current - a.current).slice(0, n);
 }
 
@@ -44,7 +54,7 @@ export function HeroCarousel({ markets, onTrade }: { markets: MarketListItem[]; 
   if (!n) return null;
   const m = slides[Math.min(i, n - 1)];
   const reached = m.current >= m.threshold;
-  const growth = m.stats ? (m.type === "channel_subs" ? m.stats.d24.subs : m.stats.d24.views) : 0;
+  const growth = m.stats ? d24Of(m) : 0;
   const left = Math.max(0, m.timeline.closeTs - nowSecs());
 
   return (
@@ -85,7 +95,7 @@ export function HeroCarousel({ markets, onTrade }: { markets: MarketListItem[]; 
               className="hero-img absolute inset-0 transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(.22,1,.36,1)]"
               style={{ opacity: k === i ? 1 : 0, transform: k === i ? "scale(1)" : "scale(1.06)", pointerEvents: k === i ? "auto" : "none" }}
             >
-              <Thumb src={s.thumbnail} className="size-full object-cover" />
+              <MarketThumb m={s} />
             </Link>
           ))}
           {/* soft shade so the carousel controls stay readable */}
@@ -144,7 +154,14 @@ export function HeroCarousel({ markets, onTrade }: { markets: MarketListItem[]; 
           </div>
 
           <div className="hero-in flex flex-wrap items-center gap-1.5" style={{ animationDelay: "240ms" }}>
-            {m.type !== "channel_subs" ? (
+            {m.x?.kind === "x_post" ? (
+              <>
+                <HeroStat icon={<Heart className="size-3.5" />} label={t("x.stat.likes")} value={fmtCompact(m.stats?.likes ?? 0)} />
+                <HeroStat icon={<Repeat2 className="size-3.5" />} label={t("x.stat.reposts")} value={fmtCompact(m.stats?.reposts ?? 0)} />
+              </>
+            ) : m.x ? (
+              <HeroStat icon={<Users className="size-3.5" />} label={t("x.stat.followers")} value={fmtCompact(m.current)} />
+            ) : m.type !== "channel_subs" ? (
               <>
                 <HeroStat icon={<Eye className="size-3.5" />} label={t("stats.views")} value={fmtCompact(m.stats?.views ?? m.current)} />
                 <HeroStat icon={<ThumbsUp className="size-3.5" />} label={t("stats.likes")} value={fmtCompact(m.stats?.likes ?? 0)} />

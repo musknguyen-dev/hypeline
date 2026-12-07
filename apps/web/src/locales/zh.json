@@ -84,7 +84,8 @@
       "subs": "订阅数",
       "resolved": "已结算",
       "channel_views": "频道播放量",
-      "duel": "对决"
+      "duel": "对决",
+      "x": "X 帖子"
     },
     "sort": {
       "label": "排序",
@@ -130,13 +131,21 @@
     "video_views": "该视频能否在 {{date}} 前达到 {{target}} 播放？",
     "channel_subs": "{{channel}} 能否在 {{date}} 前达到 {{target}} 订阅？",
     "channel_views": "{{channel}} 能在 {{date}} 前达到 {{target}} 总播放量吗？",
-    "video_duel": "{{date}} 时 {{channel}} 的视频播放量会超过 {{versus}} 的吗？"
+    "video_duel": "{{date}} 时 {{channel}} 的视频播放量会超过 {{versus}} 的吗？",
+    "x_post_likes": "{{channel}} 的帖子会在 {{date}} 前达到 {{target}} 个赞吗？",
+    "x_post_reposts": "{{channel}} 的帖子会在 {{date}} 前达到 {{target}} 次转帖吗？",
+    "x_post_views": "{{channel}} 的帖子会在 {{date}} 前达到 {{target}} 次浏览吗？",
+    "x_followers": "{{channel}} 会在 {{date}} 前在 X 上达到 {{target}} 名关注者吗？"
   },
   "type": {
     "video_views": "视频播放量",
     "channel_subs": "订阅数",
     "channel_views": "频道播放量",
-    "video_duel": "对决"
+    "video_duel": "对决",
+    "x_post_likes": "X · 点赞",
+    "x_post_reposts": "X · 转帖",
+    "x_post_views": "X · 浏览",
+    "x_followers": "X · 关注者"
   },
   "status": {
     "pending": "上架中",
@@ -379,13 +388,15 @@
     "source": {
       "youtube_api": "数据来源：官方 YouTube Data API v3（videos.list → statistics.viewCount / channels.list → statistics.subscriberCount）。",
       "youtube_rss": "数据来源：频道的公开 YouTube 订阅源（youtube.com/feeds/videos.xml）→ media:statistics views。YouTube 会分批刷新该订阅源，因此预言机至少每 15 分钟读取一次，并使用截止时间当时或之后的第一次读数。",
-      "simulation": "数据来源：Hypeline 的确定性 YouTube 模拟器（演示目标），用于展示反操纵流程，并非真实视频。"
+      "simulation": "数据来源：Hypeline 的确定性 YouTube 模拟器（演示目标），用于展示反操纵流程，并非真实视频。",
+      "x_fxtwitter": "数据来源：FxTwitter 公共 API（开源，github.com/FxEmbed/FxEmbed），每一轮都与 X 自己的嵌入（syndication）服务交叉核对，后者直接从 X 返回点赞数。"
     },
     "sourceLabel": "数据来源",
     "sourceName": {
       "youtube_api": "YouTube Data API v3",
       "youtube_rss": "YouTube 公开订阅源 (RSS)",
-      "simulation": "模拟"
+      "simulation": "模拟",
+      "x_fxtwitter": "X（FxTwitter + X syndication）"
     },
     "showAll": "查看全部规则",
     "showLess": "收起",
@@ -394,11 +405,23 @@
     },
     "video_duel": {
       "q": "对决：若视频 A“{{title}}”在截止时间（{{deadline}}）且两者都通过审计后，播放量多于视频 B“{{versus}}”，本市场结算为“是”。平局结算为“否”。视频 A 被删除或隐藏则结算为“否”；视频 B 被删除或隐藏则结算为“是”。任一方被刷量都会暂停交易并发起投票。"
+    },
+    "x_post_likes": {
+      "q": "若 {{channel}} 的这条 X 帖子在截止时间（{{deadline}}）至少有 {{target}} 个自然点赞，则结算为「是」，否则为「否」。"
+    },
+    "x_post_reposts": {
+      "q": "若 {{channel}} 的这条 X 帖子在截止时间（{{deadline}}）至少有 {{target}} 次自然转帖，则结算为「是」，否则为「否」。"
+    },
+    "x_post_views": {
+      "q": "若 {{channel}} 的这条 X 帖子在截止时间（{{deadline}}）至少有 {{target}} 次浏览，则结算为「是」，否则为「否」。"
+    },
+    "x_followers": {
+      "q": "若 X 账号 {{channel}} 在截止时间（{{deadline}}）至少有 {{target}} 名自然关注者，则结算为「是」，否则为「否」。"
     }
   },
   "create": {
     "title": "创建市场",
-    "sub": "粘贴 YouTube 视频或频道链接。我们会获取实时数据、推荐合理目标并生成规则。",
+    "sub": "粘贴 YouTube 视频或频道，或 X 帖子或账号链接。我们会获取实时数据、推荐合理目标并生成规则。",
     "link": "YouTube 链接",
     "linkPlaceholder": "youtube.com/watch?v=…  ·  youtu.be/…  ·  @channel",
     "orTry": "或试试模拟目标：",
@@ -417,6 +440,7 @@
     "current": "当前",
     "perDay": "约 {{v}}/天",
     "age": "上传于 {{v}}",
+    "postedAge": "发布于 {{v}}",
     "since": "始于 {{v}}",
     "preview": "预览",
     "questionPreview": "问题",
@@ -430,6 +454,7 @@
     "success": "市场已提交！即将在链上上线。",
     "exists": "已上架",
     "loading": "正在从 YouTube 获取…",
+    "loadingX": "正在从 X 获取…",
     "needLink": "粘贴链接开始",
     "modelNote": "概率来自基于近期增速的增长模型；真实价格由市场决定。",
     "simBadge": "模拟",
@@ -1155,5 +1180,100 @@
     "voidedSub": "社区投票退款 · 所有人都已全额退回",
     "aWins": "A 胜",
     "bWins": "B 胜"
+  },
+  "x": {
+    "post": "帖子",
+    "followers": "关注者",
+    "followersShort": "关注者",
+    "posts": "帖子",
+    "joined": "{{date}} 加入",
+    "openPost": "在 X 上打开",
+    "openProfile": "打开主页",
+    "openProfileOf": "X 上的 @{{name}}",
+    "engagementRate": "互动率",
+    "talkRate": "每赞回复",
+    "altLikes": "点赞（X）",
+    "altLikesHint": "同一轮中直接从 X syndication 服务读取的点赞数",
+    "stat": {
+      "likes": "点赞",
+      "reposts": "转帖",
+      "comments": "回复",
+      "bookmarks": "书签",
+      "views": "浏览",
+      "followers": "关注者"
+    },
+    "sourcesAgree": "两个数据源一致",
+    "sourcesDisagree": "数据源不一致",
+    "sourcesRounds": "最近 {{total}} 轮中有 {{agree}} 轮误差在 3% 内",
+    "signal": {
+      "x_mix": "互动激增，却没有任何讨论",
+      "x_reach": "互动与浏览走势脱节",
+      "follower_spike": "关注者增长远超该账号平常速度",
+      "source_mismatch": "两个数据源不一致"
+    },
+    "signalDetail": {
+      "x_mix": "每 100 个有 {{value}} 个回复/引用/书签，平时为 {{baseline}}",
+      "x_reach": "{{value}}，平时为 {{baseline}}",
+      "source_mismatch": "相差 {{value}}"
+    },
+    "checks": {
+      "title": "X 防操纵检查",
+      "subPost": "每个快照都运行五项独立检查（目前 {{rounds}} 个）。每项都把激增与该帖子自身的近期表现比较，所以真正爆红的帖子绝不会因爆红而受罚。",
+      "subAccount": "每个快照都运行（目前 {{rounds}} 个），与该账号自身的近期速度比较。",
+      "pass": "通过",
+      "fired": "已触发 · {{pct}}%",
+      "velocity_spike": {
+        "name": "速度激增",
+        "how": "结算计数突然比自身近期中位速度快得多（≥ 3 倍）。"
+      },
+      "x_mix": {
+        "name": "互动结构",
+        "how": "刷量工厂只卖点赞（或转帖）。真实关注会带来回复、引用和书签；结构跌到正常水平 35% 以下的激增会被标记。"
+      },
+      "x_reach": {
+        "name": "触达检查",
+        "how": "每个真实点赞都来自看过帖子的人。浏览不动而点赞暴涨（或买来的浏览没有互动）会被标记。"
+      },
+      "audit_drop": {
+        "name": "清理检查",
+        "how": "X 会定期清除虚假互动。若计数从峰值回落，消失的部分就不是真实的。"
+      },
+      "source_mismatch": {
+        "name": "双源检查",
+        "how": "同一轮中分别从 FxTwitter 和 X 的 syndication 服务读取点赞数。持续存在差距说明某个数据源过时或被篡改。"
+      },
+      "follower_spike": {
+        "name": "关注者激增",
+        "how": "买来的关注者会一次性涌入，达到平常速度的 4 倍以上，而账号本身并无新动作。"
+      }
+    },
+    "rules": {
+      "measure": "测量：取截止时刻的值，在截止前最后一次读数与截止后第一次读数之间插值（各自不超过 20 分钟），截止后才到的互动绝不计入。",
+      "cadence": "快照频率随帖子调整：发布不到 6 小时每 5 分钟一次，不到 24 小时每 10 分钟一次，之后每 15 分钟一次，最后一小时再次每 5 分钟一次。",
+      "deadline": "只能上架最近 7 天内的帖子：更早的帖子几乎不再变化。",
+      "engine": "X 诚信引擎：速度、互动结构、触达、清理和双源检查，任何人都能用公开快照重新计算。",
+      "twoSources": "每个快照都保存来自两个独立数据源（FxTwitter 与 X syndication）的点赞数。只有两者都确认，帖子才会被视为已删除。"
+    },
+    "create": {
+      "link": "X 帖子或账号",
+      "placeholder": "https://x.com/用户/status/… 或 @用户",
+      "hint": "粘贴帖子可建点赞、转帖或浏览市场，粘贴账号可建关注者市场。帖子须为最近 7 天内发布。",
+      "detectedPost": "X 帖子",
+      "detectedAccount": "X 账号",
+      "switchedToFollowers": "账号链接：已切换为关注者市场",
+      "typeLikes": "帖子点赞",
+      "typeLikesSub": "单条帖子的点赞",
+      "typeReposts": "帖子转帖",
+      "typeRepostsSub": "单条帖子的转帖",
+      "typeViews": "帖子浏览",
+      "typeViewsSub": "单条帖子的浏览",
+      "typeFollowers": "关注者",
+      "typeFollowersSub": "账号的关注者",
+      "parseErr": {
+        "not_x": "这不是 X（Twitter）链接",
+        "unrecognized": "无法识别该 X 链接",
+        "empty": "请粘贴 X 链接"
+      }
+    }
   }
 }

@@ -6,6 +6,7 @@ import { marketPath, type IntegrityLevel, type MarketDTO, type MarketStatus } fr
 import { Avatar, Badge, cx, Thumb, useNow, VerifiedSeal, WalletAvatar } from "./ui";
 import { fmtCompact, fmtDate, fmtDuration, fmtMoney, fmtPct, shortAddr } from "../lib/format";
 import { useConfig, type MarketListItem } from "../lib/api";
+import { XLogo, XThumb, XVerified } from "./x";
 
 export function useQuestion() {
   const { t } = useTranslation();
@@ -21,7 +22,16 @@ export function useQuestion() {
 /** Counter label for a market type ("views", "subscribers"). */
 export function useMetricLabel() {
   const { t } = useTranslation();
-  return (type: MarketDTO["type"]) => (type === "channel_subs" ? t("card.subs") : t("card.views"));
+  return (type: MarketDTO["type"]) =>
+    type === "channel_subs"
+      ? t("card.subs")
+      : type === "x_post_likes"
+        ? t("x.stat.likes").toLowerCase()
+        : type === "x_post_reposts"
+          ? t("x.stat.reposts").toLowerCase()
+          : type === "x_followers"
+            ? t("x.followers")
+            : t("card.views");
 }
 
 /** Head-to-head: video A's and video B's current views. */
@@ -60,7 +70,8 @@ export function DuelBar({ m, size = "md" }: { m: Pick<MarketDTO, "stats" | "vers
 }
 
 /** Thumbnail of a market: one image, or A | VS | B for a head-to-head. */
-export function MarketThumb({ m, className }: { m: Pick<MarketDTO, "thumbnail" | "versus">; className?: string }) {
+export function MarketThumb({ m, className }: { m: Pick<MarketDTO, "thumbnail" | "versus"> & Partial<Pick<MarketDTO, "x" | "title" | "type">>; className?: string }) {
+  if (m.x) return <XThumb m={{ x: m.x, thumbnail: m.thumbnail, title: m.title ?? "", type: m.type ?? "x_post_likes" }} className={className} />;
   if (!m.versus) return <Thumb src={m.thumbnail} className={cx("size-full object-cover", className)} />;
   return (
     <div className="relative grid size-full grid-cols-2">
@@ -88,7 +99,7 @@ export function MarketProgress({ m }: { m: MarketDTO }) {
           {fmtCompact(m.current)} <span className="font-normal text-fg-3">/ {fmtCompact(m.threshold)} {metricLabel(m.type)}</span>
         </span>
         <span className={cx("font-bold tabular", reached ? "text-yes" : "text-accent")}>
-          {reached ? t("card.reached") : `${Math.round((m.current / m.threshold) * 100)}%`}
+          {reached ? t("card.reached") : progressPct(m.current / m.threshold)}
         </span>
       </div>
       <ProgressBar current={m.current} target={m.threshold} start={m.startValue} />
@@ -216,15 +227,17 @@ export function ChanceRing({ p, size = 52, stroke = 5 }: { p: number; size?: num
 }
 
 /** The video itself (view markets) or the channel (subscriber markets). */
-export const youtubeTargetUrl = (m: Pick<MarketDTO, "channelId" | "targetId" | "type">) =>
-  isSimTarget(m.targetId)
+export const youtubeTargetUrl = (m: Pick<MarketDTO, "channelId" | "targetId" | "type"> & { x?: MarketDTO["x"] }) =>
+  m.x
+    ? m.x.url
+    : isSimTarget(m.targetId)
     ? null
     : m.type === "video_views" || m.type === "video_duel"
       ? `https://www.youtube.com/watch?v=${m.targetId}`
       : `https://www.youtube.com/channel/${m.channelId}`;
 
-export const youtubeChannelUrl = (m: Pick<MarketDTO, "channelId" | "targetId" | "type">) =>
-  isSimTarget(m.targetId) ? null : `https://www.youtube.com/channel/${m.channelId}`;
+export const youtubeChannelUrl = (m: Pick<MarketDTO, "channelId" | "targetId" | "type"> & { x?: MarketDTO["x"] }) =>
+  m.x ? `https://x.com/${m.x.handle}` : isSimTarget(m.targetId) ? null : `https://www.youtube.com/channel/${m.channelId}`;
 
 /** Open a URL / route from inside a card without triggering the card's own link. */
 function stop(e: React.MouseEvent | React.KeyboardEvent) {
@@ -234,6 +247,7 @@ function stop(e: React.MouseEvent | React.KeyboardEvent) {
 
 export function ChannelLine({ m, size = 22, showSubs = true }: { m: MarketDTO; size?: number; showSubs?: boolean }) {
   const { t } = useTranslation();
+  if (m.x) return <XAuthorLine m={m} size={size} showSubs={showSubs} />;
   const subs = m.stats?.subs;
   const url = youtubeChannelUrl(m);
   const open = (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -288,6 +302,50 @@ export function ChannelLine({ m, size = 22, showSubs = true }: { m: MarketDTO; s
 }
 
 
+/** Author line of an X market: avatar, name, X badge, @handle and the X mark linking to the post / profile. */
+function XAuthorLine({ m, size, showSubs }: { m: MarketDTO; size: number; showSubs: boolean }) {
+  const { t } = useTranslation();
+  const x = m.x!;
+  const followers = m.stats?.subs;
+  const open = (url: string) => (e: React.MouseEvent | React.KeyboardEvent) => {
+    stop(e);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+  const profile = `https://x.com/${x.handle}`;
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <span
+        role="link"
+        tabIndex={0}
+        title={t("x.openProfileOf", { name: x.handle })}
+        onClick={open(profile)}
+        onKeyDown={(e) => e.key === "Enter" && open(profile)(e)}
+        className="group/ch flex min-w-0 cursor-pointer items-center gap-1.5"
+      >
+        <Avatar src={x.avatar} name={x.name} size={size} />
+        <span className="truncate text-[13px] font-semibold group-hover/ch:underline underline-offset-2">{x.name}</span>
+        <XVerified kind={x.verified} size={Math.round(size * 0.68)} />
+        <span className="hidden truncate text-xs text-fg-3 sm:inline">@{x.handle}</span>
+      </span>
+      <span
+        role="link"
+        tabIndex={0}
+        title={x.kind === "x_post" ? t("x.openPost") : t("x.openProfile")}
+        onClick={open(x.url)}
+        onKeyDown={(e) => e.key === "Enter" && open(x.url)(e)}
+        className="ml-0.5 grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full bg-fg text-bg transition hover:scale-110"
+      >
+        <XLogo size={10} />
+      </span>
+      {showSubs && followers ? (
+        <span className="shrink-0 text-xs text-fg-3">
+          · {fmtCompact(followers)} {t("x.followersShort")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** Small YouTube play mark, so the channel line reads as "the YouTube creator". */
 export function YouTubeMark({ className }: { className?: string }) {
   return (
@@ -334,6 +392,12 @@ export function MarketCard({ m, onQuickTrade, index = 0 }: { m: MarketListItem; 
   return <SingleMarketCard m={m} onQuickTrade={onQuickTrade} index={index} />;
 }
 
+/** Progress as a percent that never reads "100%" before the target is actually hit (99.8% stays 99.8%). */
+function progressPct(r: number) {
+  const p = Math.max(0, r * 100);
+  return p >= 99 ? `${Math.min(Math.floor(p * 10) / 10, 99.9)}%` : `${Math.round(p)}%`;
+}
+
 /** The per-market part of a card: question, progress, trade buttons, footer. */
 function CardBody({ m, onQuickTrade, linked }: { m: MarketListItem; onQuickTrade?: QuickTrade; linked?: boolean }) {
   const { t } = useTranslation();
@@ -360,6 +424,11 @@ function CardBody({ m, onQuickTrade, linked }: { m: MarketListItem; onQuickTrade
         {m.type === "video_views" && (
           <p className="line-clamp-1 text-xs text-fg-3" title={m.title}>
             <span className="font-semibold text-fg-2">{t("card.video")}:</span> {m.title}
+          </p>
+        )}
+        {m.x?.kind === "x_post" && (
+          <p className="line-clamp-1 text-xs text-fg-3" title={m.x.text}>
+            <span className="font-semibold text-fg-2">{t("x.post")}:</span> {m.x.text || m.title}
           </p>
         )}
         {m.type === "video_duel" && m.versus && (

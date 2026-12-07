@@ -111,14 +111,31 @@ export async function marketOg(m: MarketDTO): Promise<Buffer> {
       ? `Will this video reach ${compact(m.threshold)} views by ${date}?`
       : m.type === "channel_views"
         ? `Will ${m.channelTitle} reach ${compact(m.threshold)} total views by ${date}?`
-        : `Will ${m.channelTitle} reach ${compact(m.threshold)} subscribers by ${date}?`;
+        : m.type === "x_post_likes"
+          ? `Will this post reach ${compact(m.threshold)} likes on X by ${date}?`
+          : m.type === "x_post_reposts"
+            ? `Will this post reach ${compact(m.threshold)} reposts on X by ${date}?`
+            : m.type === "x_post_views"
+              ? `Will this post reach ${compact(m.threshold)} views on X by ${date}?`
+              : m.type === "x_followers"
+                ? `Will @${m.x?.handle ?? m.channelTitle} reach ${compact(m.threshold)} followers by ${date}?`
+                : `Will ${m.channelTitle} reach ${compact(m.threshold)} subscribers by ${date}?`;
   const pct = Math.round(m.price * 100);
   const aViews = m.stats?.views ?? 0;
   const bViews = m.versus?.stats?.views ?? 0;
   // head-to-head: the bar is A's share of the two videos' views
   const prog = duel ? Math.max(0.03, Math.min(0.97, aViews / Math.max(aViews + bViews, 1))) : Math.max(0.03, Math.min(1, m.current / m.threshold));
   const growth = m.stats ? (m.type === "channel_subs" ? m.stats.d24.subs : m.stats.d24.views) : 0;
-  const label = { video_views: "VIDEO VIEWS", channel_subs: "SUBSCRIBERS", channel_views: "CHANNEL VIEWS", video_duel: "HEAD-TO-HEAD" }[m.type];
+  const label = {
+    video_views: "VIDEO VIEWS",
+    channel_subs: "SUBSCRIBERS",
+    channel_views: "CHANNEL VIEWS",
+    video_duel: "HEAD-TO-HEAD",
+    x_post_likes: "X · LIKES",
+    x_post_reposts: "X · REPOSTS",
+    x_post_views: "X · VIEWS",
+    x_followers: "X · FOLLOWERS",
+  }[m.type];
   const status = m.status === "live" ? "LIVE" : m.status === "resolved" ? `RESOLVED ${(m.outcome ?? "").toUpperCase()}` : m.status.toUpperCase();
 
   const panel = h(

@@ -27,6 +27,7 @@ export function marketSeo(m: {
   price: number;
   timeline: { deadlineTs: number };
   versus?: { title: string; channelTitle: string } | null;
+  x?: { handle: string } | null;
 }) {
   const date = new Date(m.timeline.deadlineTs * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const pct = Math.round(m.price * 100);
@@ -35,6 +36,17 @@ export function marketSeo(m: {
   if (m.type === "video_duel" && m.versus) {
     title = `${m.channelTitle} vs ${m.versus.channelTitle} – Which video gets more views by ${date}? | Hypeline`;
     description = `Head-to-head prediction market: “${m.title}” vs “${m.versus.title}”. YES if the first video has more YouTube views on ${date}. Market chance ${pct}%. Live stats, anti-fake-view oracle, trade on Solana.`;
+  } else if (m.type.startsWith("x_post_")) {
+    const metric = m.type === "x_post_likes" ? "likes" : m.type === "x_post_reposts" ? "reposts" : "views";
+    const who = m.x?.handle ? `@${m.x.handle}` : m.channelTitle;
+    const text = m.title.replace(/\s+/g, " ").trim();
+    const short = text.length > 60 ? `${text.slice(0, 57)}…` : text;
+    title = `${who} post – ${compact(m.threshold)} ${metric} on X by ${date}? | Hypeline`;
+    description = `Prediction market on an X post by ${who}: “${short}”. ${compact(m.current)} ${metric} now, target ${compact(m.threshold)} by ${date}. Market chance ${pct}%. Two-source X oracle (FxTwitter + syndication), anti-bot checks, trade on Solana.`;
+  } else if (m.type === "x_followers") {
+    const who = m.x?.handle ? `@${m.x.handle}` : m.channelTitle;
+    title = `${m.channelTitle} (${who}) – ${compact(m.threshold)} followers on X by ${date}? | Hypeline`;
+    description = `Prediction market on X account ${who}: ${compact(m.current)} followers now, target ${compact(m.threshold)} by ${date}. Market chance ${pct}%. Live X oracle with follower-spike and purge checks, trade on Solana.`;
   } else if (m.type === "channel_views") {
     title = `${m.channelTitle} – ${compact(m.threshold)} total views by ${date}? | Hypeline`;
     description = `Prediction market on YouTube channel ${m.channelTitle}: ${compact(m.current)} lifetime views now, target ${compact(m.threshold)} by ${date}. Market chance ${pct}%. Live stats, anti-fake-view oracle, trade on Solana.`;
@@ -50,11 +62,32 @@ export function marketSeo(m: {
 
 /** schema.org description of a market page (WebPage about a YouTube video / channel). */
 export function marketJsonLd(
-  m: { id: number; type: string; title: string; channelTitle: string; channelId: string; targetId: string; thumbnail: string; threshold: number; current: number },
+  m: { id: number; type: string; title: string; channelTitle: string; channelId: string; targetId: string; thumbnail: string; threshold: number; current: number; x?: { handle: string; url: string } | null },
   pageUrl: string,
   seo: { title: string; description: string },
 ) {
   const isVideo = m.type === "video_views" || m.type === "video_duel";
+  const xProfile = m.x ? `https://x.com/${m.x.handle}` : "";
+  const about = m.x
+    ? m.type === "x_followers"
+      ? { "@type": "ProfilePage", name: m.channelTitle, url: xProfile }
+      : {
+          "@type": "SocialMediaPosting",
+          headline: m.title.slice(0, 110),
+          url: m.x.url,
+          image: m.thumbnail,
+          author: { "@type": "Person", name: m.channelTitle, url: xProfile },
+        }
+    : isVideo
+      ? {
+          "@type": "CreativeWork",
+          name: m.title,
+          url: `https://www.youtube.com/watch?v=${m.targetId}`,
+          image: m.thumbnail,
+          author: { "@type": "Person", name: m.channelTitle, url: `https://www.youtube.com/channel/${m.channelId}` },
+          interactionStatistic: { "@type": "InteractionCounter", interactionType: "https://schema.org/WatchAction", userInteractionCount: m.current },
+        }
+      : { "@type": "Organization", name: m.channelTitle, url: `https://www.youtube.com/channel/${m.channelId}` };
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -66,16 +99,7 @@ export function marketJsonLd(
         description: seo.description,
         primaryImageOfPage: m.thumbnail,
         isPartOf: { "@type": "WebSite", name: "Hypeline", url: new URL("/", pageUrl).toString() },
-        about: isVideo
-          ? {
-              "@type": "CreativeWork",
-              name: m.title,
-              url: `https://www.youtube.com/watch?v=${m.targetId}`,
-              image: m.thumbnail,
-              author: { "@type": "Person", name: m.channelTitle, url: `https://www.youtube.com/channel/${m.channelId}` },
-              interactionStatistic: { "@type": "InteractionCounter", interactionType: "https://schema.org/WatchAction", userInteractionCount: m.current },
-            }
-          : { "@type": "Organization", name: m.channelTitle, url: `https://www.youtube.com/channel/${m.channelId}` },
+        about,
       },
       {
         "@type": "BreadcrumbList",

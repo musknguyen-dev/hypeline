@@ -12,7 +12,10 @@ import {
   type TargetStats,
   type TradeDTO,
   type VersusDTO,
+  type XMeta,
   isDuel,
+  isX,
+  isXTargetId,
   metricOf,
 } from "@hypeline/shared";
 import { db, eventHooks, now } from "./db";
@@ -62,9 +65,11 @@ export interface MarketRow {
   versus_channel_title: string | null;
   versus_channel_avatar: string | null;
   versus_thumbnail: string | null;
+  /** X markets: how the post / account is drawn (XMeta JSON) */
+  x_json: string | null;
 }
 
-for (const col of ["versus_id", "versus_title", "versus_channel_id", "versus_channel_title", "versus_channel_avatar", "versus_thumbnail"]) {
+for (const col of ["versus_id", "versus_title", "versus_channel_id", "versus_channel_title", "versus_channel_avatar", "versus_thumbnail", "x_json"]) {
   try {
     db.exec(`ALTER TABLE markets ADD COLUMN ${col} TEXT`);
   } catch {
@@ -82,22 +87,36 @@ const statsStmt = () =>
   );
 
 /** Latest counts + change vs. the snapshot closest to 24 h earlier. */
+const SNAP_COLS = "ts, views, likes, comments, subs, reposts, quotes, bookmarks, alt_likes";
+/** Row → Snapshot; X-only counters are present only on X targets. */
+function toSnapshot(r: any): Snapshot {
+  const s: Snapshot = { ts: r.ts, views: r.views, likes: r.likes, comments: r.comments, subs: r.subs };
+  if (r.reposts != null) {
+    s.reposts = r.reposts;
+    s.quotes = r.quotes ?? 0;
+    s.bookmarks = r.bookmarks ?? 0;
+    s.altLikes = r.alt_likes ?? null;
+  }
+  return s;
+}
+
 export function statsFor(targetId: string): TargetStats | null {
-  const last = db
-    .prepare("SELECT ts, views, likes, comments, subs FROM snapshots WHERE target_id = ? ORDER BY ts DESC LIMIT 1")
-    .get(targetId) as Snapshot | undefined;
-  if (!last) return null;
-  const prev = (db
-    .prepare("SELECT ts, views, likes, comments, subs FROM snapshots WHERE target_id = ? AND ts <= ? ORDER BY ts DESC LIMIT 1")
-    .get(targetId, last.ts - 86_400) ??
-    db.prepare("SELECT ts, views, likes, comments, subs FROM snapshots WHERE target_id = ? ORDER BY ts LIMIT 1").get(targetId)) as unknown as Snapshot;
+  const lastRow = db.prepare(`SELECT ${SNAP_COLS} FROM snapshots WHERE target_id = ? ORDER BY ts DESC LIMIT 1`).get(targetId);
+  if (!lastRow) return null;
+  const last = toSnapshot(lastRow);
+  const prev = toSnapshot(
+    db.prepare(`SELECT ${SNAP_COLS} FROM snapshots WHERE target_id = ? AND ts <= ? ORDER BY ts DESC LIMIT 1`).get(targetId, last.ts - 86_400) ??
+      db.prepare(`SELECT ${SNAP_COLS} FROM snapshots WHERE target_id = ? ORDER BY ts LIMIT 1`).get(targetId),
+  );
+  const { altLikes: _alt, ...counts } = last;
   return {
-    ...last,
+    ...counts,
     d24: {
       views: last.views - prev.views,
       likes: last.likes - prev.likes,
       comments: last.comments - prev.comments,
       subs: last.subs - prev.subs,
+      ...(last.reposts != null ? { reposts: last.reposts - (prev.reposts ?? 0) } : {}),
       hours: Math.round(((last.ts - prev.ts) / 3600) * 10) / 10,
     },
   };
@@ -106,6 +125,7 @@ export function statsFor(targetId: string): TargetStats | null {
 /** Data source of a target: the official API when a key is set, else the public RSS feed. */
 export function sourceOf(targetId: string): DataSource {
   if (targetId.startsWith("demo_")) return "simulation";
+  if (isXTargetId(targetId)) return "x_fxtwitter";
   return env.youtubeKey ? "youtube_api" : "youtube_rss";
 }
 
@@ -127,6 +147,7 @@ export function toDTO(r: MarketRow, stats?: { vol: number; traders: number }): M
     source: sourceOf(r.target_id),
     stats: statsFor(r.target_id),
     versus: versusOf(r),
+    x: r.x_json ? (JSON.parse(r.x_json) as XMeta) : null,
     id: r.id,
     pda: r.pda,
     chainMarketId: r.chain_market_id,
@@ -251,7 +272,7 @@ export const listVersion = (includeSim = false) => cachedList(includeSim).versio
 
 // ---------------------------------------------------------------- paging (home grid)
 
-export const MARKET_FILTERS = ["all", "trending", "new", "ending", "views", "subs", "channel_views", "duel", "resolved"] as const;
+export const MARKET_FILTERS = ["all", "trending", "new", "ending", "views", "subs", "channel_views", "duel", "x", "resolved"] as const;
 export const MARKET_SORTS = ["volume", "newest", "ending", "chance"] as const;
 export type MarketFilter = (typeof MARKET_FILTERS)[number];
 export type MarketSort = (typeof MARKET_SORTS)[number];
@@ -284,6 +305,9 @@ export function pageMarkets(opts: { filter: MarketFilter; sort: MarketSort; offs
       break;
     case "duel":
       xs = all.filter((m) => m.type === "video_duel" && isActive(m));
+      break;
+    case "x":
+      xs = all.filter((m) => isX(m.type) && isActive(m));
       break;
     case "resolved":
       xs = all.filter((m) => m.status === "resolved" || m.status === "voided");
@@ -322,11 +346,24 @@ export function pageMarkets(opts: { filter: MarketFilter; sort: MarketSort; offs
 
 /** Hero carousel: the most attractive live markets. */
 export function featuredMarkets(n = 5) {
-  const growth = (m: ListItem) => (m.stats ? (metricOf(m.type) === "views" ? m.stats.d24.views : m.stats.d24.subs) / Math.max(m.stats.views, 1) : 0);
+  const growth = (m: ListItem) => {
+    if (!m.stats) return 0;
+    const k = metricOf(m.type);
+    return ((m.stats.d24 as Record<string, number | undefined>)[k] ?? 0) / Math.max((m.stats as unknown as Record<string, number>)[k] ?? 0, 1);
+  };
   return listMarkets(false)
     .filter((m) => m.status === "live")
     .sort((a, b) => b.volume - a.volume || b.traders - a.traders || growth(b) - growth(a) || b.current - a.current)
     .slice(0, n);
+}
+
+// X posts carry three more counters, and a like count read from a second source.
+for (const col of ["reposts INTEGER", "quotes INTEGER", "bookmarks INTEGER", "alt_likes INTEGER"]) {
+  try {
+    db.exec(`ALTER TABLE snapshots ADD COLUMN ${col}`);
+  } catch {
+    /* column exists */
+  }
 }
 
 // Which data source produced each snapshot. RSS and the Data API measure
@@ -346,9 +383,7 @@ export function sourceStart(targetId: string): number {
 }
 
 export function seriesFor(targetId: string, from = 0): Snapshot[] {
-  return db
-    .prepare("SELECT ts, views, likes, comments, subs FROM snapshots WHERE target_id = ? AND ts >= ? ORDER BY ts")
-    .all(targetId, from) as unknown as Snapshot[];
+  return db.prepare(`SELECT ${SNAP_COLS} FROM snapshots WHERE target_id = ? AND ts >= ? ORDER BY ts`).all(targetId, from).map(toSnapshot);
 }
 
 export function marketDetail(id: number): MarketDetailDTO | null {
@@ -424,13 +459,14 @@ export function commentsFor(marketId: number): CommentDTO[] {
 const GENESIS = "0".repeat(64);
 
 export function canonicalSnapshot(targetId: string, s: Snapshot & { available: boolean }) {
-  return `${targetId}|${s.ts}|${s.views}|${s.likes}|${s.comments}|${s.subs}|${s.available ? 1 : 0}`;
+  const base = `${targetId}|${s.ts}|${s.views}|${s.likes}|${s.comments}|${s.subs}|${s.available ? 1 : 0}`;
+  // X posts: the extra counters and the cross-check are hashed too
+  return s.reposts != null ? `${base}|${s.reposts}|${s.quotes ?? 0}|${s.bookmarks ?? 0}|${s.altLikes ?? ""}` : base;
 }
 
 export function lastSnapshot(targetId: string) {
-  return db.prepare("SELECT * FROM snapshots WHERE target_id = ? ORDER BY ts DESC LIMIT 1").get(targetId) as
-    | (Snapshot & { hash: string; available: number })
-    | undefined;
+  const r = db.prepare("SELECT * FROM snapshots WHERE target_id = ? ORDER BY ts DESC LIMIT 1").get(targetId) as any;
+  return r ? ({ ...r, ...toSnapshot(r) } as Snapshot & { hash: string; available: number }) : undefined;
 }
 
 /** Append a snapshot, hash-chained to the previous one for this target. */
@@ -440,8 +476,11 @@ export function insertSnapshot(targetId: string, s: Snapshot & { available: bool
   const prevHash = prev?.hash ?? GENESIS;
   const hash = crypto.createHash("sha256").update(prevHash + "|" + canonicalSnapshot(targetId, s)).digest("hex");
   db.prepare(
-    "INSERT INTO snapshots (target_id, ts, views, likes, comments, subs, available, prev_hash, hash, source) VALUES (?,?,?,?,?,?,?,?,?,?)",
-  ).run(targetId, s.ts, s.views, s.likes, s.comments, s.subs, s.available ? 1 : 0, prevHash, hash, sourceOf(targetId));
+    "INSERT INTO snapshots (target_id, ts, views, likes, comments, subs, available, prev_hash, hash, source, reposts, quotes, bookmarks, alt_likes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+  ).run(
+    targetId, s.ts, s.views, s.likes, s.comments, s.subs, s.available ? 1 : 0, prevHash, hash, sourceOf(targetId),
+    s.reposts ?? null, s.reposts != null ? (s.quotes ?? 0) : null, s.reposts != null ? (s.bookmarks ?? 0) : null, s.altLikes ?? null,
+  );
   return hash;
 }
 
@@ -452,7 +491,7 @@ export function verifyChain(targetId: string) {
   for (const r of rows) {
     const expect = crypto
       .createHash("sha256")
-      .update(prev + "|" + canonicalSnapshot(targetId, { ...r, available: !!r.available }))
+      .update(prev + "|" + canonicalSnapshot(targetId, { ...toSnapshot(r), available: !!r.available }))
       .digest("hex");
     if (r.prev_hash !== prev || r.hash !== expect) return { ok: false, at: r.ts, count: rows.length };
     prev = r.hash;
@@ -461,7 +500,8 @@ export function verifyChain(targetId: string) {
 }
 
 export function valueOf(type: MarketType, s: Snapshot) {
-  return metricOf(type) === "views" ? s.views : s.subs;
+  const m = metricOf(type);
+  return m === "views" ? s.views : m === "subs" ? s.subs : m === "likes" ? s.likes : (s.reposts ?? 0);
 }
 
 /**
@@ -484,7 +524,8 @@ function integrityOf(targetId: string, type: MarketType, from: number): Integrit
   // score RSS markets on hourly buckets and without like/comment ratios.
   const rss = sourceOf(targetId) === "youtube_rss";
   // simulation targets keep every spike: their bought views are injected on purpose
-  const ignoreTs = targetId.startsWith("demo_") ? undefined : refreshTimes(from);
+  // YouTube's batch counter refreshes say nothing about X.
+  const ignoreTs = targetId.startsWith("demo_") || isXTargetId(targetId) ? undefined : refreshTimes(from);
   const report = analyzeIntegrity(series, type, rss ? { engagement: false, resampleSecs: 3600, ignoreTs } : { ignoreTs });
   const last = lastSnapshot(targetId);
   if (last && !last.available) report.signals.push({ key: "unavailable", severity: 1, value: 0, baseline: 1, ts: last.ts });

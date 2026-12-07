@@ -6,14 +6,17 @@ import {
   duelProbability,
   estimatePerDay,
   isDuel,
+  isX,
+  isXPost,
   MARKET_TYPES,
   metricOf,
+  minThresholdFor,
   normalizeThreshold,
   targetKindOf,
   RULES,
   suggestThresholds,
+  type AnyTarget,
   type MarketType,
-  type YtTarget,
 } from "@hypeline/shared";
 import * as chain from "./chain";
 import { db, logEvent, now } from "./db";
@@ -55,6 +58,7 @@ import {
   simThumbSvg,
   YtError,
 } from "./youtube";
+import { resolveX } from "./x";
 
 const require = createRequire(import.meta.url);
 const { PublicKey } = require("@solana/web3.js") as typeof import("@solana/web3.js");
@@ -426,14 +430,27 @@ api.get("/search", (c) => {
 
 // ---------------------------------------------------------------- create flow
 
+/** Any target for a market type: a YouTube video / channel or an X post / account. */
+async function resolveFor(input: string, type: MarketType): Promise<AnyTarget> {
+  const kind = targetKindOf(type);
+  if (kind === "x_post" || kind === "x_account") return resolveX(input, kind);
+  return resolveTarget(input, kind);
+}
+
 /** Growth of one target for a market type: current value, views/subs per day, age. */
 async function growthOf(input: string, type: MarketType) {
-  const target = await resolveTarget(input, targetKindOf(type));
+  const target = await resolveFor(input, type);
   if (targetKindOf(type) === "video" && target.kind !== "video") throw new YtError("bad_url", "This market needs a video link");
+  if (type === "x_post_views" && target.kind === "x_post" && target.views === null)
+    throw new YtError("bad_url", "X does not show a view count for this post. Pick likes or reposts instead");
   const current = startValue(type, target);
-  const ageDays = Math.max((now() - target.publishedAt) / 86_400, 0.1);
+  // X posts move in hours: keep the age fine-grained
+  const ageDays = Math.max((now() - target.publishedAt) / 86_400, isXPost(type) ? 0.01 : 0.1);
   const metric = metricOf(type);
-  const series = seriesFor(target.id, now() - 3 * 86_400).map((s) => ({ ts: s.ts, value: metric === "views" ? s.views : s.subs }));
+  const series = seriesFor(target.id, now() - 3 * 86_400).map((s) => ({
+    ts: s.ts,
+    value: metric === "views" ? s.views : metric === "subs" ? s.subs : metric === "likes" ? s.likes : (s.reposts ?? 0),
+  }));
   let perDay = estimatePerDay(series, current, ageDays, type);
   const sim = simProfile(target.id);
   if (sim && series.length < 2) perDay = metric === "views" ? (type === "channel_views" ? sim.perDay * 3 : sim.perDay) : sim.subsPerDay;
@@ -472,7 +489,7 @@ async function previewFor(input: string, type: MarketType, deadlineTs: number, v
   return {
     ...g,
     versus: null,
-    minThreshold: normalizeThreshold(type, Math.ceil(g.current * RULES.minThresholdMultiple)),
+    minThreshold: minThresholdFor(type, g.current),
     suggestions,
     existing,
   };
@@ -513,7 +530,9 @@ async function validateListing(b: { input: string; versusInput?: string; type: M
   if (duration < RULES.minDurationSecs) return bad("Deadline must be at least 15 minutes away", 422);
   if (duration > RULES.maxDurationSecs) return bad("Deadline must be within 180 days", 422);
   const p = await previewFor(b.input, b.type, b.deadlineTs, b.versusInput);
-  if (!p.target.available) return bad("This video or channel is not public", 422);
+  if (!p.target.available) return bad(isX(b.type) ? "This post or account is not public" : "This video or channel is not public", 422);
+  // a post's engagement is mostly settled within days: only fresh posts make a fair market
+  if (isXPost(b.type) && now() - p.target.publishedAt > 7 * 86_400) return bad("Pick a post from the last 7 days: older posts barely move", 422);
   if (isDuel(b.type)) {
     if (!p.versus?.target.available) return bad("Video B is not public", 422);
     if (b.threshold !== DUEL_THRESHOLD) return bad("A head-to-head has no target number", 422);

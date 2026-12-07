@@ -2,12 +2,13 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ChevronDown, CircleDot, Download, ExternalLink, FileText, Scale, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, CircleDot, Download, ExternalLink, FileText, Scale, ShieldCheck, Sparkles } from "lucide-react";
 import { INTEGRITY_LEVELS, RULES, solscanAccount, solscanTx, type IntegritySignal } from "@hypeline/shared";
 import { api, useComments, useTrades, type MarketFull } from "../lib/api";
 import { useAccount } from "../lib/account";
 import { fmtCompact, fmtDate, fmtInt, fmtRelative, fmtUsd, shortAddr } from "../lib/format";
 import { CreatorTag, IntegrityBadge, isSimTarget } from "./market";
+import { XLogo } from "./x";
 import { Link } from "react-router-dom";
 import { Button, cx, EmptyState, useNow, WalletAvatar } from "./ui";
 
@@ -98,7 +99,7 @@ export function RulesTab({ m }: { m: MarketFull }) {
             {t(`rules.${m.type}.q`, { title: m.title, versus: m.versus?.title ?? "", channel: m.channelTitle, target: fmtInt(m.threshold), deadline: fmtDate(tl.deadlineTs) })}
           </p>
           <ul className="space-y-2">
-            <Li>{t("rules.list.measure")}</Li>
+            <Li>{m.x ? t("x.rules.measure") : t("rules.list.measure")}</Li>
             <Li>{t("rules.list.close", { close: fmtDate(tl.closeTs) })}</Li>
             <Li>{t("rules.list.organic")}</Li>
           </ul>
@@ -113,7 +114,9 @@ export function RulesTab({ m }: { m: MarketFull }) {
           {t(`rules.${m.type}.q`, { title: m.title, versus: m.versus?.title ?? "", channel: m.channelTitle, target: fmtInt(m.threshold), deadline: fmtDate(tl.deadlineTs) })}
         </p>
         <ul className="space-y-2">
-          <Li>{t("rules.list.measure")}</Li>
+          <Li>{m.x ? t("x.rules.measure") : t("rules.list.measure")}</Li>
+          {m.x && <Li>{t("x.rules.cadence")}</Li>}
+          {m.x && <Li>{t("x.rules.deadline")}</Li>}
           <Li>{t("rules.list.close", { close: fmtDate(tl.closeTs) })}</Li>
           <Li>{t("rules.list.audit", { audit: fmtDate(tl.auditEndTs) })}</Li>
           <Li>{t("rules.list.organic")}</Li>
@@ -138,8 +141,9 @@ export function RulesTab({ m }: { m: MarketFull }) {
       </RuleSection>
       <RuleSection icon={<ShieldCheck className="size-4 text-accent" />} title={t("rules.integrity")}>
         <ul className="space-y-2">
-          <Li>{t("rules.intList.engine")}</Li>
+          <Li>{m.x ? t("x.rules.engine") : t("rules.intList.engine")}</Li>
           {m.source === "youtube_rss" && <Li>{t("rules.intList.rss")}</Li>}
+          {m.x && <Li>{t("x.rules.twoSources")}</Li>}
           <Li>{t("rules.intList.flag", p)}</Li>
           <Li>{t("rules.intList.bond", { bond: RULES.creatorBond })}</Li>
           <Li>{t("rules.intList.creatorBet")}</Li>
@@ -182,6 +186,51 @@ export const TxLink = ({ sig }: { sig: string }) => (
 
 // ------------------------------------------------------------------ integrity
 
+/**
+ * The X engine's checks, one row each: what it looks for and whether it
+ * fired on this market (with its severity), so a trader sees exactly why the
+ * score is what it is.
+ */
+function XChecks({ m }: { m: MarketFull }) {
+  const { t } = useTranslation();
+  const post = m.x?.kind === "x_post";
+  const keys = post ? (["velocity_spike", "x_mix", "x_reach", "audit_drop", "source_mismatch"] as const) : (["follower_spike", "audit_drop"] as const);
+  const hit = new Map(m.integrity.signals.map((s) => [s.key, s]));
+  const rounds = m.series.length;
+  return (
+    <div className="glass rounded-3xl p-4">
+      <div className="mb-1 flex items-center gap-2 text-sm font-bold">
+        <span className="grid size-6 place-items-center rounded-full bg-fg text-bg">
+          <XLogo size={11} />
+        </span>
+        {t("x.checks.title")}
+      </div>
+      <p className="mb-3 text-xs text-fg-3">{t(post ? "x.checks.subPost" : "x.checks.subAccount", { rounds })}</p>
+      <ul className="divide-y divide-line">
+        {keys.map((k) => {
+          const s = hit.get(k);
+          return (
+            <li key={k} className="flex items-start gap-3 py-2.5">
+              <span className={cx("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full", s ? (s.severity > 0.6 ? "bg-no-soft text-no" : "bg-warn-soft text-warn") : "bg-yes-soft text-yes")}>
+                {s ? <AlertTriangle className="size-3.5" /> : <Check className="size-3.5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold">{t(`x.checks.${k}.name`)}</span>
+                  <span className={cx("shrink-0 text-xs font-bold", s ? (s.severity > 0.6 ? "text-no" : "text-warn") : "text-yes")}>
+                    {s ? t("x.checks.fired", { pct: Math.round(s.severity * 100) }) : t("x.checks.pass")}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-fg-3">{t(`x.checks.${k}.how`)}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function signalDetail(s: IntegritySignal, t: (k: string, o?: Record<string, unknown>) => string) {
   const per1k = (x: number) => (x * 1000).toFixed(1);
   switch (s.key) {
@@ -192,7 +241,14 @@ function signalDetail(s: IntegritySignal, t: (k: string, o?: Record<string, unkn
       return t("integrity.signalDetail.audit_drop", { value: `${(s.value * 100).toFixed(1)}%` });
     case "velocity_spike":
     case "sub_spike":
-      return t(`integrity.signalDetail.${s.key}`, { value: s.value.toFixed(1) });
+    case "follower_spike":
+      return t(`integrity.signalDetail.${s.key === "follower_spike" ? "sub_spike" : s.key}`, { value: s.value.toFixed(1) });
+    case "x_mix":
+      return t("x.signalDetail.x_mix", { value: (s.value * 100).toFixed(1), baseline: (s.baseline * 100).toFixed(1) });
+    case "x_reach":
+      return t("x.signalDetail.x_reach", { value: s.value < 1 ? s.value.toFixed(3) : fmtCompact(s.value), baseline: s.baseline < 1 ? s.baseline.toFixed(3) : fmtCompact(s.baseline) });
+    case "source_mismatch":
+      return t("x.signalDetail.source_mismatch", { value: `${(s.value * 100).toFixed(1)}%` });
     default:
       return t("integrity.signalDetail.unavailable");
   }
@@ -229,6 +285,8 @@ export function IntegrityTab({ m }: { m: MarketFull }) {
         </div>
       </div>
 
+      {m.x && <XChecks m={m} />}
+
       <div className="glass rounded-3xl p-4">
         <div className="mb-3 text-sm font-bold">{t("integrity.signals")}</div>
         {r.signals.length === 0 ? (
@@ -241,7 +299,7 @@ export function IntegrityTab({ m }: { m: MarketFull }) {
             {r.signals.map((s) => (
               <li key={s.key}>
                 <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                  <span className="font-semibold">{t(`integrity.signal.${s.key}`)}</span>
+                  <span className="font-semibold">{t(`integrity.signal.${s.key}`, { defaultValue: t(`x.signal.${s.key}`) })}</span>
                   <span className="shrink-0 text-xs text-fg-3">{s.ts ? fmtDate(s.ts) : ""}</span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -285,15 +343,56 @@ export function IntegrityTab({ m }: { m: MarketFull }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] text-xs">
             <thead className="text-left text-fg-3">
+              {m.x?.kind === "x_post" ? (
+                <tr>
+                  <th className="py-1.5 font-medium">{t("integrity.time")}</th>
+                  <th className="py-1.5 text-right font-medium">{t("x.stat.likes")}</th>
+                  <th className="py-1.5 text-right font-medium" title={t("x.altLikesHint")}>
+                    <span className="inline-flex items-center gap-1">
+                      <XLogo size={9} /> {t("x.altLikes")}
+                    </span>
+                  </th>
+                  <th className="py-1.5 text-right font-medium">{t("x.stat.reposts")}</th>
+                  <th className="py-1.5 text-right font-medium">{t("x.stat.comments")}</th>
+                  <th className="py-1.5 text-right font-medium">{t("x.stat.views")}</th>
+                </tr>
+              ) : m.x ? (
+                <tr>
+                  <th className="py-1.5 font-medium">{t("integrity.time")}</th>
+                  <th className="py-1.5 text-right font-medium">{t("x.stat.followers")}</th>
+                </tr>
+              ) : (
               <tr>
                 <th className="py-1.5 font-medium">{t("integrity.time")}</th>
                 <th className="py-1.5 text-right font-medium">{m.type === "channel_subs" ? t("card.subs") : t("card.views")}</th>
                 {m.type !== "channel_subs" && m.type !== "channel_views" && <th className="py-1.5 text-right font-medium">Likes</th>}
                 {m.type !== "channel_subs" && m.type !== "channel_views" && <th className="py-1.5 text-right font-medium">Comments</th>}
               </tr>
+              )}
             </thead>
             <tbody className="tabular">
-              {snaps.map((s) => (
+              {m.x?.kind === "x_post"
+                ? snaps.map((s) => {
+                    const off = s.altLikes != null && Math.abs(s.likes - s.altLikes) / Math.max(s.likes, 1) > 0.03;
+                    return (
+                      <tr key={s.ts} className="border-t border-line">
+                        <td className="py-1.5 text-fg-2">{fmtDate(s.ts)}</td>
+                        <td className="py-1.5 text-right font-semibold">{fmtInt(s.likes)}</td>
+                        <td className={cx("py-1.5 text-right", off ? "font-semibold text-warn" : "text-fg-3")}>{s.altLikes != null ? fmtInt(s.altLikes) : "—"}</td>
+                        <td className="py-1.5 text-right">{fmtInt(s.reposts ?? 0)}</td>
+                        <td className="py-1.5 text-right">{fmtInt(s.comments)}</td>
+                        <td className="py-1.5 text-right">{s.views ? fmtInt(s.views) : "—"}</td>
+                      </tr>
+                    );
+                  })
+                : m.x
+                ? snaps.map((s) => (
+                    <tr key={s.ts} className="border-t border-line">
+                      <td className="py-1.5 text-fg-2">{fmtDate(s.ts)}</td>
+                      <td className="py-1.5 text-right font-semibold">{fmtInt(s.subs)}</td>
+                    </tr>
+                  ))
+                : snaps.map((s) => (
                 <tr key={s.ts} className="border-t border-line">
                   <td className="py-1.5 text-fg-2">{fmtDate(s.ts)}</td>
                   <td className="py-1.5 text-right font-semibold">{fmtInt(m.type === "channel_subs" ? s.subs : s.views)}</td>

@@ -9,11 +9,12 @@ import { TradePanel } from "../components/TradePanel";
 import { Button, cx, Dropdown, EmptyState, Modal, Spinner } from "../components/ui";
 import { CREATE_ENABLED } from "../lib/features";
 import { useSeo } from "../lib/seo";
+import { XLogo } from "../components/x";
 
-type Filter = "all" | "trending" | "new" | "ending" | "views" | "subs" | "channel_views" | "duel" | "resolved";
+type Filter = "all" | "trending" | "new" | "ending" | "views" | "subs" | "channel_views" | "duel" | "x" | "resolved";
 type Sort = "volume" | "newest" | "ending" | "chance";
 
-const SCROLLING: Filter[] = ["trending", "new", "ending", "views", "duel", "subs", "channel_views", "resolved"];
+const SCROLLING: Filter[] = ["trending", "new", "ending", "x", "views", "duel", "subs", "channel_views", "resolved"];
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -156,7 +157,14 @@ function CategoryScroller({ value, onChange }: { value: Filter; onChange: (f: Fi
             onClick={() => onChange(f)}
             className={cx("lg shrink-0 snap-start rounded-full px-4 py-1.5 text-sm font-semibold", value === f ? "lg-dark" : "lg-clear text-fg-2")}
           >
-            {t(`home.filters.${f}`)}
+            {f === "x" ? (
+              <span className="inline-flex items-center gap-1.5">
+                <XLogo size={12} />
+                {t("home.filters.x")}
+              </span>
+            ) : (
+              t(`home.filters.${f}`)
+            )}
           </button>
         ))}
       </div>

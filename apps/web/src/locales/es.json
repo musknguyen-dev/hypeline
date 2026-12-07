@@ -84,7 +84,8 @@
       "subs": "Suscriptores",
       "resolved": "Resueltos",
       "channel_views": "Vistas del canal",
-      "duel": "Cara a cara"
+      "duel": "Cara a cara",
+      "x": "Posts de X"
     },
     "sort": {
       "label": "Ordenar",
@@ -130,13 +131,21 @@
     "video_views": "¿Alcanzará este video {{target}} vistas antes del {{date}}?",
     "channel_subs": "¿Alcanzará {{channel}} {{target}} suscriptores antes del {{date}}?",
     "channel_views": "¿Llegará {{channel}} a {{target}} vistas totales antes del {{date}}?",
-    "video_duel": "¿Tendrá el video de {{channel}} más vistas que el de {{versus}} el {{date}}?"
+    "video_duel": "¿Tendrá el video de {{channel}} más vistas que el de {{versus}} el {{date}}?",
+    "x_post_likes": "¿Llegará el post de {{channel}} a {{target}} me gusta antes del {{date}}?",
+    "x_post_reposts": "¿Llegará el post de {{channel}} a {{target}} reposts antes del {{date}}?",
+    "x_post_views": "¿Llegará el post de {{channel}} a {{target}} vistas antes del {{date}}?",
+    "x_followers": "¿Llegará {{channel}} a {{target}} seguidores en X antes del {{date}}?"
   },
   "type": {
     "video_views": "Vistas de video",
     "channel_subs": "Suscriptores",
     "channel_views": "Vistas del canal",
-    "video_duel": "Cara a cara"
+    "video_duel": "Cara a cara",
+    "x_post_likes": "X · Me gusta",
+    "x_post_reposts": "X · Reposts",
+    "x_post_views": "X · Vistas",
+    "x_followers": "X · Seguidores"
   },
   "status": {
     "pending": "Listando",
@@ -379,13 +388,15 @@
     "source": {
       "youtube_api": "Fuente oficial: YouTube Data API v3 (videos.list → statistics.viewCount / channels.list → statistics.subscriberCount).",
       "youtube_rss": "Fuente oficial: el feed público del canal (youtube.com/feeds/videos.xml) → media:statistics views. YouTube actualiza este feed por lotes, así que el oráculo lo lee al menos cada 15 minutos y usa la primera lectura en o después de la fecha límite.",
-      "simulation": "Fuente: el simulador determinista de YouTube de Hypeline (objetivo demo). Sirve para demostrar el sistema anti-manipulación; no es un video real."
+      "simulation": "Fuente: el simulador determinista de YouTube de Hypeline (objetivo demo). Sirve para demostrar el sistema anti-manipulación; no es un video real.",
+      "x_fxtwitter": "Fuente de verdad: la API pública de FxTwitter (código abierto, github.com/FxEmbed/FxEmbed), contrastada en cada ronda con el servicio de embeds (syndication) de X, que devuelve los me gusta directamente desde X."
     },
     "sourceLabel": "Fuente de datos",
     "sourceName": {
       "youtube_api": "YouTube Data API v3",
       "youtube_rss": "Feed público de YouTube (RSS)",
-      "simulation": "Simulación"
+      "simulation": "Simulación",
+      "x_fxtwitter": "X vía FxTwitter + syndication de X"
     },
     "showAll": "Ver todas las reglas",
     "showLess": "Ver menos",
@@ -394,11 +405,23 @@
     },
     "video_duel": {
       "q": "Cara a cara: este mercado se resuelve SÍ si el video A “{{title}}” tiene MÁS vistas que el video B “{{versus}}” en la fecha límite ({{deadline}}), tras auditar ambos. Un empate resuelve NO. Si el video A se elimina u oculta, resuelve NO; si es el video B, resuelve SÍ. Vistas compradas en cualquiera de los dos pausan el trading para una votación."
+    },
+    "x_post_likes": {
+      "q": "Este mercado se resuelve SÍ si el post de X de {{channel}} tiene al menos {{target}} me gusta orgánicos en la fecha límite ({{deadline}}). Si no, se resuelve NO."
+    },
+    "x_post_reposts": {
+      "q": "Este mercado se resuelve SÍ si el post de X de {{channel}} tiene al menos {{target}} reposts orgánicos en la fecha límite ({{deadline}}). Si no, se resuelve NO."
+    },
+    "x_post_views": {
+      "q": "Este mercado se resuelve SÍ si el post de X de {{channel}} tiene al menos {{target}} vistas en la fecha límite ({{deadline}}). Si no, se resuelve NO."
+    },
+    "x_followers": {
+      "q": "Este mercado se resuelve SÍ si la cuenta de X {{channel}} tiene al menos {{target}} seguidores orgánicos en la fecha límite ({{deadline}}). Si no, se resuelve NO."
     }
   },
   "create": {
     "title": "Crear un mercado",
-    "sub": "Pega un video o canal de YouTube. Obtenemos las estadísticas en vivo, sugerimos metas justas y generamos las reglas.",
+    "sub": "Pega un video o canal de YouTube, o un post o cuenta de X. Obtenemos las estadísticas en vivo, sugerimos metas justas y generamos las reglas.",
     "link": "Enlace de YouTube",
     "linkPlaceholder": "youtube.com/watch?v=…  ·  youtu.be/…  ·  @canal",
     "orTry": "O prueba un objetivo de simulación:",
@@ -417,6 +440,7 @@
     "current": "Ahora",
     "perDay": "~{{v}}/día",
     "age": "Subido {{v}}",
+    "postedAge": "Publicado {{v}}",
     "since": "Desde {{v}}",
     "preview": "Vista previa",
     "questionPreview": "Pregunta",
@@ -430,6 +454,7 @@
     "success": "¡Mercado enviado! Estará en vivo en cadena en un momento.",
     "exists": "Ya está listado",
     "loading": "Consultando YouTube…",
+    "loadingX": "Consultando X…",
     "needLink": "Pega un enlace para empezar",
     "modelNote": "Probabilidades de un modelo de crecimiento sobre la velocidad reciente; el mercado fija el precio real.",
     "simBadge": "Simulación",
@@ -1157,5 +1182,100 @@
     "voidedSub": "La comunidad votó reembolso · todos recuperaron su dinero",
     "aWins": "Gana A",
     "bWins": "Gana B"
+  },
+  "x": {
+    "post": "Post",
+    "followers": "seguidores",
+    "followersShort": "seguidores",
+    "posts": "posts",
+    "joined": "Se unió el {{date}}",
+    "openPost": "Abrir en X",
+    "openProfile": "Abrir perfil",
+    "openProfileOf": "@{{name}} en X",
+    "engagementRate": "Interacción",
+    "talkRate": "Respuestas por me gusta",
+    "altLikes": "Me gusta (X)",
+    "altLikesHint": "Me gusta leídos en la misma ronda directamente del servicio syndication de X",
+    "stat": {
+      "likes": "Me gusta",
+      "reposts": "Reposts",
+      "comments": "Respuestas",
+      "bookmarks": "Guardados",
+      "views": "Vistas",
+      "followers": "Seguidores"
+    },
+    "sourcesAgree": "Las dos fuentes coinciden",
+    "sourcesDisagree": "Las fuentes no coinciden",
+    "sourcesRounds": "{{agree}}/{{total}} rondas recientes dentro del 3%",
+    "signal": {
+      "x_mix": "Un pico de interacción sin conversación alrededor",
+      "x_reach": "Interacción y vistas se movieron desacopladas",
+      "follower_spike": "Los seguidores saltaron muy por encima del ritmo habitual",
+      "source_mismatch": "Las dos fuentes de datos no coinciden"
+    },
+    "signalDetail": {
+      "x_mix": "{{value}} respuestas/citas/guardados por 100 vs {{baseline}} normalmente",
+      "x_reach": "{{value}} vs {{baseline}} normalmente",
+      "source_mismatch": "{{value}} de diferencia"
+    },
+    "checks": {
+      "title": "Controles antimanipulación de X",
+      "subPost": "Cinco controles independientes en cada snapshot ({{rounds}} hasta ahora). Cada uno compara un pico con el comportamiento RECIENTE del propio post, así un post viral de verdad nunca se castiga por serlo.",
+      "subAccount": "Se ejecuta en cada snapshot ({{rounds}} hasta ahora), contra el ritmo reciente de la propia cuenta.",
+      "pass": "Superado",
+      "fired": "Activado · {{pct}}%",
+      "velocity_spike": {
+        "name": "Pico de velocidad",
+        "how": "El contador liquidado crece de golpe mucho más rápido (≥ 3×) que su propia mediana reciente."
+      },
+      "x_mix": {
+        "name": "Mezcla de interacción",
+        "how": "Las granjas venden solo me gusta (o reposts). La atención real trae respuestas, citas y guardados; un pico cuya mezcla cae por debajo del 35% de lo normal se marca."
+      },
+      "x_reach": {
+        "name": "Control de alcance",
+        "how": "Cada me gusta real viene de alguien que vio el post. Me gusta que saltan con vistas quietas (o vistas compradas sin interacción) se marcan."
+      },
+      "audit_drop": {
+        "name": "Control de purga",
+        "how": "X elimina interacción falsa en barridos. Si el contador baja desde su pico, lo que desapareció no era real."
+      },
+      "source_mismatch": {
+        "name": "Control de dos fuentes",
+        "how": "Los me gusta se leen de FxTwitter Y directamente del servicio syndication de X en la misma ronda. Una diferencia persistente indica una fuente desfasada o manipulada."
+      },
+      "follower_spike": {
+        "name": "Pico de seguidores",
+        "how": "Los seguidores comprados llegan de golpe, ≥ 4× el ritmo habitual, sin que la cuenta haga nada nuevo."
+      }
+    },
+    "rules": {
+      "measure": "Medición: el valor EN la fecha límite, interpolado entre la última lectura anterior y la primera posterior (cada una a menos de 20 minutos), así lo que llega tras el cierre nunca cuenta.",
+      "cadence": "La frecuencia se adapta al post: cada 5 minutos mientras tiene menos de 6 horas, cada 10 minutos antes de 24 horas, luego cada 15, y de nuevo cada 5 en la última hora.",
+      "deadline": "Solo se pueden listar posts de los últimos 7 días: los más antiguos apenas se mueven.",
+      "engine": "Motor de integridad para X: controles de velocidad, mezcla de interacción, alcance, purga y dos fuentes, recalculables por cualquiera con los snapshots publicados.",
+      "twoSources": "Cada snapshot guarda los me gusta de dos fuentes independientes (FxTwitter y syndication de X). Un post solo se da por borrado si ambas coinciden."
+    },
+    "create": {
+      "link": "Post o cuenta de X",
+      "placeholder": "https://x.com/usuario/status/… o @usuario",
+      "hint": "Pega un post para me gusta, reposts o vistas, o una cuenta para seguidores. Los posts deben ser de los últimos 7 días.",
+      "detectedPost": "Post de X",
+      "detectedAccount": "Cuenta de X",
+      "switchedToFollowers": "Enlace de cuenta: cambiado a mercado de seguidores",
+      "typeLikes": "Me gusta del post",
+      "typeLikesSub": "Me gusta de un post",
+      "typeReposts": "Reposts del post",
+      "typeRepostsSub": "Reposts de un post",
+      "typeViews": "Vistas del post",
+      "typeViewsSub": "Vistas de un post",
+      "typeFollowers": "Seguidores",
+      "typeFollowersSub": "Seguidores de una cuenta",
+      "parseErr": {
+        "not_x": "Eso no es un enlace de X (Twitter)",
+        "unrecognized": "No se pudo leer ese enlace de X",
+        "empty": "Pega un enlace de X"
+      }
+    }
   }
 }

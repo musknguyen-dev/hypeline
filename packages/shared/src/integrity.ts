@@ -1,5 +1,7 @@
 import { INTEGRITY_LEVELS } from "./constants";
 import type { IntegrityLevel, IntegrityReport, IntegritySignal, MarketType, Snapshot } from "./types";
+import { isX } from "./market-types";
+import { analyzeXSignals } from "./x-integrity";
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const median = (xs: number[]) => {
@@ -17,7 +19,18 @@ export const SIGNAL_WEIGHTS: Record<IntegritySignal["key"], number> = {
   audit_drop: 0.8,
   sub_spike: 0.6,
   unavailable: 0,
+  x_mix: 0.6,
+  x_reach: 0.55,
+  follower_spike: 0.6,
+  source_mismatch: 0.4,
 };
+
+/** Combine signals into the 0–100 score: each one removes a share of the remaining "clean". */
+export function scoreSignals(signals: IntegritySignal[]): IntegrityReport {
+  const keep = 1 - signals.reduce((acc, s) => acc * (1 - SIGNAL_WEIGHTS[s.key] * s.severity), 1);
+  const score = Math.round(100 * keep);
+  return { score, level: levelFor(score), signals };
+}
 
 export function levelFor(score: number): IntegrityLevel {
   if (score >= INTEGRITY_LEVELS.flagged) return "flagged";
@@ -92,6 +105,7 @@ export function resample(series: Snapshot[], bucketSecs: number): Snapshot[] {
 }
 
 export function analyzeIntegrity(series: Snapshot[], type: MarketType, opts: IntegrityOptions = {}): IntegrityReport {
+  if (isX(type)) return scoreSignals(analyzeXSignals(series, type));
   const engagement = opts.engagement ?? true;
   let sorted = [...series].sort((a, b) => a.ts - b.ts);
   if (opts.resampleSecs) sorted = resample(sorted, opts.resampleSecs);
@@ -182,7 +196,5 @@ export function analyzeIntegrity(series: Snapshot[], type: MarketType, opts: Int
     if (best) signals.push(best);
   }
 
-  const keep = 1 - signals.reduce((acc, s) => acc * (1 - SIGNAL_WEIGHTS[s.key] * s.severity), 1);
-  const score = Math.round(100 * keep);
-  return { score, level: levelFor(score), signals };
+  return scoreSignals(signals);
 }

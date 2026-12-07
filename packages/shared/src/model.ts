@@ -1,7 +1,7 @@
 import { RULES } from "./constants";
 import type { MarketType } from "./types";
-import { niceCeil, roundSubs } from "./thresholds";
-import { isVideoGrowth } from "./market-types";
+import { minThresholdFor, niceCeil, roundFollowers, roundSubs } from "./thresholds";
+import { isVideoGrowth, isXPost } from "./market-types";
 
 /** Standard normal CDF (Abramowitz–Stegun 7.1.26, |err| < 1.5e-7). */
 export function normCdf(z: number): number {
@@ -29,8 +29,9 @@ export interface GrowthInput {
 export function expectedAt(g: GrowthInput, horizonDays: number): number {
   const perDay = Math.max(g.perDay, 0);
   if (isVideoGrowth(g.type)) {
-    const a = Math.max(g.ageDays, 0.25);
-    const k = 0.6; // velocity(t) = perDay · (a / t)^k
+    // X posts burn out within hours (most engagement lands on day one); videos keep a long tail
+    const a = Math.max(g.ageDays, isXPost(g.type) ? 0.02 : 0.25);
+    const k = isXPost(g.type) ? 0.85 : 0.6; // velocity(t) = perDay · (a / t)^k
     const gain = perDay * a ** k * (((a + horizonDays) ** (1 - k) - a ** (1 - k)) / (1 - k));
     return g.current + gain;
   }
@@ -44,7 +45,7 @@ export function expectedAt(g: GrowthInput, horizonDays: number): number {
  * with the horizon.
  */
 export function sigmaFor(type: MarketType, horizonDays: number): number {
-  const base = isVideoGrowth(type) ? 0.55 : 0.35;
+  const base = isXPost(type) ? 0.7 : isVideoGrowth(type) ? 0.55 : 0.35;
   return base + 0.15 * Math.sqrt(Math.max(horizonDays, 0.01) / 7);
 }
 
@@ -62,8 +63,9 @@ export function modelProbability(g: GrowthInput, threshold: number, horizonDays:
 /** Suggested thresholds around the expected value, from "likely" to "long shot". */
 export function suggestThresholds(g: GrowthInput, horizonDays: number) {
   const gain = Math.max(expectedAt(g, horizonDays) - g.current, 0);
-  const minT = g.current * RULES.minThresholdMultiple;
-  const round = (n: number) => (g.type === "channel_subs" ? roundSubs(niceCeil(n)) : niceCeil(n));
+  const minT = minThresholdFor(g.type, g.current);
+  // X followers: 4 significant figures (the next "nice" number can be years away)
+  const round = (n: number) => (g.type === "channel_subs" ? roundSubs(niceCeil(n)) : g.type === "x_followers" ? roundFollowers(n) : niceCeil(n));
   // from "likely" (60% of the expected growth) to "long shot" (3×)
   const raw = [0.6, 1, 1.8, 3].map((f) => round(Math.max(g.current + gain * f, minT)));
   const uniq = [...new Set(raw)].filter((n) => n >= minT).sort((a, b) => a - b);
@@ -93,6 +95,7 @@ export function estimatePerDay(
     if (days >= 1 / 24 && b.value >= a.value) return (b.value - a.value) / days;
   }
   const age = Math.max(ageDays, 0.05);
+  if (isXPost(type)) return (0.15 * current) / age; // (1 − 0.85) · total / age
   return isVideoGrowth(type) ? (0.4 * current) / age : current / Math.max(age, 1);
 }
 

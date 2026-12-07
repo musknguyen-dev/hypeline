@@ -84,7 +84,8 @@
       "subs": "Subscribers",
       "resolved": "Resolved",
       "channel_views": "Channel views",
-      "duel": "Head-to-head"
+      "duel": "Head-to-head",
+      "x": "X posts"
     },
     "sort": {
       "label": "Sort",
@@ -130,13 +131,21 @@
     "video_views": "Will this video reach {{target}} views by {{date}}?",
     "channel_subs": "Will {{channel}} reach {{target}} subscribers by {{date}}?",
     "channel_views": "Will {{channel}} reach {{target}} total views by {{date}}?",
-    "video_duel": "Will {{channel}}'s video out-view {{versus}}'s by {{date}}?"
+    "video_duel": "Will {{channel}}'s video out-view {{versus}}'s by {{date}}?",
+    "x_post_likes": "Will {{channel}}'s post reach {{target}} likes by {{date}}?",
+    "x_post_reposts": "Will {{channel}}'s post reach {{target}} reposts by {{date}}?",
+    "x_post_views": "Will {{channel}}'s post reach {{target}} views by {{date}}?",
+    "x_followers": "Will {{channel}} reach {{target}} followers on X by {{date}}?"
   },
   "type": {
     "video_views": "Video views",
     "channel_subs": "Subscribers",
     "channel_views": "Channel views",
-    "video_duel": "Head-to-head"
+    "video_duel": "Head-to-head",
+    "x_post_likes": "X · Likes",
+    "x_post_reposts": "X · Reposts",
+    "x_post_views": "X · Views",
+    "x_followers": "X · Followers"
   },
   "status": {
     "pending": "Listing",
@@ -379,13 +388,15 @@
     "source": {
       "youtube_api": "Source of truth: the official YouTube Data API v3 (videos.list → statistics.viewCount / channels.list → statistics.subscriberCount).",
       "youtube_rss": "Source of truth: the channel's public YouTube feed (youtube.com/feeds/videos.xml) → media:statistics views. YouTube refreshes this feed in batches, so the oracle reads it at least every 15 minutes and uses the first reading at or after the deadline.",
-      "simulation": "Source of truth: Hypeline's deterministic YouTube simulator (demo target). Used to demonstrate the anti-manipulation flow; not a real video."
+      "simulation": "Source of truth: Hypeline's deterministic YouTube simulator (demo target). Used to demonstrate the anti-manipulation flow; not a real video.",
+      "x_fxtwitter": "Source of truth: FxTwitter's public API (open source, github.com/FxEmbed/FxEmbed), cross-checked every round against X's own embed (syndication) service, which returns the like count straight from X."
     },
     "sourceLabel": "Data source",
     "sourceName": {
       "youtube_api": "YouTube Data API v3",
       "youtube_rss": "YouTube public feed (RSS)",
-      "simulation": "Simulation"
+      "simulation": "Simulation",
+      "x_fxtwitter": "X via FxTwitter + X syndication"
     },
     "showAll": "Show full rules",
     "showLess": "Show less",
@@ -394,11 +405,23 @@
     },
     "video_duel": {
       "q": "Head-to-head: this market resolves YES if video A “{{title}}” has MORE views than video B “{{versus}}” at the deadline ({{deadline}}), after both have been audited. A tie resolves NO. If video A is removed or hidden it resolves NO; if video B is, it resolves YES. Bought views on either side pause trading for a vote."
+    },
+    "x_post_likes": {
+      "q": "This market resolves YES if the X post by {{channel}} has at least {{target}} organic likes at the deadline ({{deadline}}). Otherwise it resolves NO."
+    },
+    "x_post_reposts": {
+      "q": "This market resolves YES if the X post by {{channel}} has at least {{target}} organic reposts at the deadline ({{deadline}}). Otherwise it resolves NO."
+    },
+    "x_post_views": {
+      "q": "This market resolves YES if the X post by {{channel}} has at least {{target}} views at the deadline ({{deadline}}). Otherwise it resolves NO."
+    },
+    "x_followers": {
+      "q": "This market resolves YES if the X account {{channel}} has at least {{target}} organic followers at the deadline ({{deadline}}). Otherwise it resolves NO."
     }
   },
   "create": {
     "title": "Create a market",
-    "sub": "Paste a YouTube video or channel. We fetch live stats, suggest fair targets and generate the rules.",
+    "sub": "Paste a YouTube video or channel, or an X post or account. We fetch live stats, suggest fair targets and generate the rules.",
     "link": "YouTube link",
     "linkPlaceholder": "youtube.com/watch?v=…  ·  youtu.be/…  ·  @channel",
     "orTry": "Or try a simulation target:",
@@ -417,6 +440,7 @@
     "current": "Now",
     "perDay": "~{{v}}/day",
     "age": "Uploaded {{v}}",
+    "postedAge": "Posted {{v}}",
     "since": "Since {{v}}",
     "preview": "Preview",
     "questionPreview": "Question",
@@ -430,6 +454,7 @@
     "success": "Market submitted! It goes live on-chain in a moment.",
     "exists": "Already listed",
     "loading": "Fetching from YouTube…",
+    "loadingX": "Fetching from X…",
     "needLink": "Paste a link to start",
     "modelNote": "Chances from a growth model on recent velocity; the market sets the real price.",
     "simBadge": "Simulation",
@@ -1157,5 +1182,100 @@
     "voidedSub": "The community voted refund · everyone was made whole",
     "aWins": "A wins",
     "bWins": "B wins"
+  },
+  "x": {
+    "post": "Post",
+    "followers": "followers",
+    "followersShort": "followers",
+    "posts": "posts",
+    "joined": "Joined {{date}}",
+    "openPost": "Open on X",
+    "openProfile": "Open profile",
+    "openProfileOf": "@{{name}} on X",
+    "engagementRate": "Engagement",
+    "talkRate": "Replies per like",
+    "altLikes": "X likes",
+    "altLikesHint": "Likes read in the same round straight from X's syndication service",
+    "stat": {
+      "likes": "Likes",
+      "reposts": "Reposts",
+      "comments": "Replies",
+      "bookmarks": "Bookmarks",
+      "views": "Views",
+      "followers": "Followers"
+    },
+    "sourcesAgree": "Two sources agree",
+    "sourcesDisagree": "Sources disagree",
+    "sourcesRounds": "{{agree}}/{{total}} recent rounds within 3%",
+    "signal": {
+      "x_mix": "A burst of engagement with no conversation around it",
+      "x_reach": "Engagement and views moved out of step",
+      "follower_spike": "Followers jumped far above the account's usual pace",
+      "source_mismatch": "The two data sources disagree"
+    },
+    "signalDetail": {
+      "x_mix": "{{value}} replies/quotes/saves per 100 vs {{baseline}} normally",
+      "x_reach": "{{value}} vs {{baseline}} normally",
+      "source_mismatch": "{{value}} apart"
+    },
+    "checks": {
+      "title": "X anti-manipulation checks",
+      "subPost": "Five independent checks run on every snapshot ({{rounds}} so far). Each compares a burst with this post's OWN recent behaviour, so a genuinely viral post is never punished for being viral.",
+      "subAccount": "Run on every snapshot ({{rounds}} so far), against the account's own recent pace.",
+      "pass": "Pass",
+      "fired": "Triggered · {{pct}}%",
+      "velocity_spike": {
+        "name": "Velocity spike",
+        "how": "The settled counter suddenly grows far faster (≥ 3×) than its own recent median pace."
+      },
+      "x_mix": {
+        "name": "Engagement mix",
+        "how": "Like farms sell likes (or reposts) only. Real attention brings replies, quotes and bookmarks along; a burst whose mix collapses under 35% of normal is flagged."
+      },
+      "x_reach": {
+        "name": "Reach check",
+        "how": "Every real like comes from someone who saw the post. Likes that jump while views stand still (or views bought with no engagement) are flagged."
+      },
+      "audit_drop": {
+        "name": "Purge check",
+        "how": "X removes fake engagement in sweeps. If the counter falls back from its peak, the engagement that disappeared was not real."
+      },
+      "source_mismatch": {
+        "name": "Two-source check",
+        "how": "Likes are read from FxTwitter AND straight from X's syndication service in the same round. A persistent gap means one source is stale or was tampered with."
+      },
+      "follower_spike": {
+        "name": "Follower spike",
+        "how": "Bought followers land as one step ≥ 4× the usual pace without the account doing anything new."
+      }
+    },
+    "rules": {
+      "measure": "Measurement: the value AT the deadline, interpolated between the last reading before it and the first one after it (each within 20 minutes), so engagement that lands after the bell never counts.",
+      "cadence": "Snapshot cadence adapts to the post: every 5 minutes while it is under 6 hours old, every 10 minutes under 24 hours, then every 15 minutes, and every 5 minutes again in the final hour.",
+      "deadline": "Only posts from the last 7 days can be listed: older posts barely move.",
+      "engine": "Integrity engine for X: velocity spike, engagement mix, reach, purge and two-source checks, recomputed by anyone from the published snapshots.",
+      "twoSources": "Every snapshot stores the like count from two independent sources (FxTwitter and X's syndication service). A post is only treated as deleted when both agree."
+    },
+    "create": {
+      "link": "X post or account",
+      "placeholder": "https://x.com/user/status/… or @user",
+      "hint": "Paste a post for likes, reposts or views, or an account for followers. Posts must be from the last 7 days.",
+      "detectedPost": "X post",
+      "detectedAccount": "X account",
+      "switchedToFollowers": "Account link: switched to a followers market",
+      "typeLikes": "Post likes",
+      "typeLikesSub": "Likes on one post",
+      "typeReposts": "Post reposts",
+      "typeRepostsSub": "Reposts of one post",
+      "typeViews": "Post views",
+      "typeViewsSub": "Views of one post",
+      "typeFollowers": "Followers",
+      "typeFollowersSub": "An account's followers",
+      "parseErr": {
+        "not_x": "That is not an X (Twitter) link",
+        "unrecognized": "Could not read that X link",
+        "empty": "Paste an X link"
+      }
+    }
   }
 }

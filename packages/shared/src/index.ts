@@ -9,3 +9,5 @@ export * from "./seo";
 export * from "./vote";
 export * from "./orders";
 export * from "./market-types";
+export * from "./x-url";
+export * from "./x-integrity";

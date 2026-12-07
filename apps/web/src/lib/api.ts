@@ -7,7 +7,7 @@ import type {
   RULES,
   TradeDTO,
   UserDTO,
-  YtTarget,
+  YtTarget, AnyTarget,
 } from "@hypeline/shared";
 
 export class ApiError extends Error {
@@ -126,7 +126,7 @@ export interface AppConfig {
 }
 
 export interface Preview {
-  target: YtTarget;
+  target: AnyTarget;
   current: number;
   perDay: number;
   ageDays: number;
@@ -215,7 +215,7 @@ export const useMints = () =>
 // ---------------------------------------------------------------- home grid (paged)
 
 export const PAGE_SIZE = 12;
-export type MarketFilterKey = "all" | "trending" | "new" | "ending" | "views" | "subs" | "channel_views" | "duel" | "resolved";
+export type MarketFilterKey = "all" | "trending" | "new" | "ending" | "views" | "subs" | "channel_views" | "duel" | "x" | "resolved";
 export type MarketSortKey = "volume" | "newest" | "ending" | "chance";
 export interface MarketPage {
   items: MarketListItem[];

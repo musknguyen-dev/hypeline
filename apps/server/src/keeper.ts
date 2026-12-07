@@ -5,7 +5,24 @@
  *   pending → live → closed → auditing → proposed (→ disputed) → resolved
  */
 import crypto from "node:crypto";
-import { computeTimeline, duelProbability, isDuel, modelProbability, RULES, type MarketType, type YtTarget, type YtVideo } from "@hypeline/shared";
+import {
+  computeTimeline,
+  duelProbability,
+  isDuel,
+  isX,
+  isXPost,
+  modelProbability,
+  RULES,
+  X_ACCOUNT_PREFIX,
+  X_POST_PREFIX,
+  xAccountUrl,
+  xPostUrl,
+  type AnyTarget,
+  type MarketType,
+  type Snapshot,
+  type XMeta,
+  type YtVideo,
+} from "@hypeline/shared";
 import * as chain from "./chain";
 import { db, logEvent, now } from "./db";
 import { env } from "./env";
@@ -23,6 +40,7 @@ import {
   type MarketRow,
 } from "./markets";
 import { authoritativeMissing, fetchTargets, isSim, simBackfill } from "./youtube";
+import { fetchXAccounts, fetchXPosts } from "./x";
 import { backfillFees, settleMission } from "./creators";
 import { closeDueVotes, dismissFalseAlarm, executeRefund, hasElectorate, needsVote, openVote, restoreFalseRefunds } from "./votes";
 import { backfillTerms, flushRecords } from "./onchain";
@@ -32,7 +50,7 @@ const log = (...a: unknown[]) => console.log("[keeper]", ...a);
 // ---------------------------------------------------------------- listing
 
 export interface ListingInput {
-  target: YtTarget;
+  target: AnyTarget;
   type: MarketType;
   threshold: number;
   deadlineTs: number;
@@ -48,10 +66,89 @@ export interface ListingInput {
 }
 
 /** The counter a target starts from, for a given market type. */
-export function startValue(type: MarketType, t: YtTarget): number {
+export function startValue(type: MarketType, t: AnyTarget): number {
+  if (t.kind === "x_post")
+    return type === "x_post_likes" ? t.likes : type === "x_post_reposts" ? t.reposts : type === "x_post_views" ? (t.views ?? 0) : 0;
+  if (t.kind === "x_account") return type === "x_followers" ? t.followers : 0;
   if (type === "video_views" || type === "video_duel") return t.kind === "video" ? t.views : 0;
   if (type === "channel_views") return t.kind === "channel" ? t.views : 0;
   return t.kind === "channel" ? t.subs : t.channelSubs;
+}
+
+/** Card / page fields of any target: who it belongs to and how it looks. */
+export function targetMeta(t: AnyTarget): { title: string; channelId: string; channelTitle: string; channelAvatar: string | null; thumbnail: string; x: XMeta | null } {
+  if (t.kind === "x_post") {
+    const lead = t.media[0];
+    return {
+      title: (t.text || `Post by @${t.handle}`).replace(/\s+/g, " ").slice(0, 280),
+      channelId: t.authorId,
+      channelTitle: t.authorName,
+      channelAvatar: t.authorAvatar,
+      // a post with an image or video uses it; a text post is drawn as a post card by the web app
+      thumbnail: lead?.url ?? t.authorAvatar ?? "",
+      x: {
+        kind: "x_post",
+        handle: t.handle,
+        name: t.authorName,
+        avatar: t.authorAvatar,
+        verified: t.verified,
+        text: t.text,
+        media: t.media,
+        quote: t.quote,
+        url: xPostUrl(t.handle, t.postId),
+        publishedAt: t.publishedAt,
+      },
+    };
+  }
+  if (t.kind === "x_account")
+    return {
+      title: t.name,
+      channelId: t.id,
+      channelTitle: t.name,
+      channelAvatar: t.avatar,
+      thumbnail: t.banner ?? t.avatar ?? "",
+      x: {
+        kind: "x_account",
+        handle: t.handle,
+        name: t.name,
+        avatar: t.avatar,
+        verified: t.verified,
+        text: t.bio,
+        media: [],
+        quote: null,
+        url: xAccountUrl(t.handle),
+        publishedAt: t.publishedAt,
+        banner: t.banner,
+      },
+    };
+  return {
+    title: t.title,
+    channelId: t.kind === "video" ? t.channelId : t.id,
+    channelTitle: t.kind === "video" ? t.channelTitle : t.title,
+    channelAvatar: t.kind === "video" ? t.channelAvatar : t.avatar,
+    thumbnail: t.thumbnail,
+    x: null,
+  };
+}
+
+/** Snapshot of a freshly fetched target (X posts keep their extra counters). */
+export function snapshotOf(v: AnyTarget, ts: number, prev?: Snapshot | null): Snapshot & { available: boolean } {
+  if (v.kind === "x_post")
+    return {
+      ts,
+      views: v.views ?? prev?.views ?? 0,
+      likes: v.likes ?? prev?.likes ?? 0,
+      comments: v.replies ?? prev?.comments ?? 0,
+      subs: v.authorFollowers ?? prev?.subs ?? 0,
+      reposts: v.reposts ?? prev?.reposts ?? 0,
+      quotes: v.quotes ?? prev?.quotes ?? 0,
+      bookmarks: v.bookmarks ?? prev?.bookmarks ?? 0,
+      altLikes: v.available ? v.altLikes : null,
+      available: v.available,
+    };
+  if (v.kind === "x_account") return { ts, views: v.posts || prev?.views || 0, likes: 0, comments: 0, subs: v.followers ?? prev?.subs ?? 0, available: v.available };
+  if (v.kind === "video") return { ts, views: v.views, likes: v.likes, comments: v.comments, subs: v.channelSubs, available: v.available };
+  return { ts, views: v.views, likes: 0, comments: 0, subs: v.subs, available: v.available };
 }
 
 /** Insert a market as `pending`; the keeper creates it on-chain next tick. */
@@ -68,21 +165,22 @@ export function createListing(i: ListingInput): number {
     ? duelProbability({ current: a, perDay: i.perDay, ageDays: i.ageDays }, { current: vs.target.views, perDay: vs.perDay, ageDays: vs.ageDays }, horizon)
     : modelProbability({ type: i.type, current, perDay: i.perDay, ageDays: i.ageDays }, i.threshold, horizon);
   const v = i.target;
+  const meta = targetMeta(v);
   const res = db
     .prepare(
       `INSERT INTO markets (type, target_id, channel_id, title, channel_title, channel_avatar, thumbnail, threshold, start_value, current,
         created_ts, close_ts, deadline_ts, audit_end_ts, dispute_end_ts, status, proposer, model_p, price, bond_tx, bond_status, seed_usdc, featured,
-        versus_id, versus_title, versus_channel_id, versus_channel_title, versus_channel_avatar, versus_thumbnail)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        versus_id, versus_title, versus_channel_id, versus_channel_title, versus_channel_avatar, versus_thumbnail, x_json)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     )
     .run(
       i.type,
       v.id,
-      v.kind === "video" ? v.channelId : v.id,
-      v.title,
-      v.kind === "video" ? v.channelTitle : v.title,
-      v.kind === "video" ? v.channelAvatar : v.avatar,
-      v.thumbnail,
+      meta.channelId,
+      meta.title,
+      meta.channelTitle,
+      meta.channelAvatar,
+      meta.thumbnail,
       i.threshold,
       current,
       current,
@@ -104,8 +202,11 @@ export function createListing(i: ListingInput): number {
       vs?.target.channelTitle ?? null,
       vs?.target.channelAvatar ?? null,
       vs?.target.thumbnail ?? null,
+      meta.x ? JSON.stringify(meta.x) : null,
     );
   const id = Number(res.lastInsertRowid);
+  // X: the listing reading is the first point of the chart
+  if (isX(i.type) && !lastSnapshot(v.id)) insertSnapshot(v.id, snapshotOf(v, t));
   // simulation targets get a chart from day one
   for (const sid of [v.id, vs?.target.id]) {
     if (sid && isSim(sid) && !lastSnapshot(sid)) for (const s of simBackfill(sid, t - 2 * 86_400, t - 60, 30 * 60)) insertSnapshot(sid, { ...s, available: true });
@@ -117,7 +218,16 @@ export function createListing(i: ListingInput): number {
 const marketName = (r: MarketRow) => {
   const n = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 }).format(r.threshold);
   const d = new Date(r.deadline_ts * 1000).toISOString().slice(0, 10);
-  const what = { video_views: `views>=${n}`, channel_subs: `subs>=${n}`, channel_views: `chviews>=${n}`, video_duel: "A>B views" }[r.type];
+  const what = {
+    video_views: `views>=${n}`,
+    channel_subs: `subs>=${n}`,
+    channel_views: `chviews>=${n}`,
+    video_duel: "A>B views",
+    x_post_likes: `X likes>=${n}`,
+    x_post_reposts: `X reposts>=${n}`,
+    x_post_views: `X views>=${n}`,
+    x_followers: `X followers>=${n}`,
+  }[r.type];
   return `HL#${r.id} ${what} by ${d}`.slice(0, 64);
 };
 
@@ -170,9 +280,25 @@ async function reject(r: MarketRow, reason: string) {
 
 // ---------------------------------------------------------------- snapshots
 
-/** Snapshot cadence: every 15 min, faster for short demo markets. */
-const cadenceFor = (r: MarketRow) =>
-  Math.max(45, Math.min(RULES.snapshotEverySecs, Math.round((r.deadline_ts - r.created_ts) / 40)));
+/**
+ * Adaptive snapshot cadence.
+ *  - base: every 15 min, faster for short markets (≥ 40 points per market)
+ *  - X posts: engagement is front-loaded, so 5 min while the post is under
+ *    6 h old and 10 min under 24 h (the burst detectors need that resolution)
+ *  - the final hour before the deadline: every 5 min for everyone, so the
+ *    deadline value is interpolated between two close readings
+ */
+export function cadenceFor(r: Pick<MarketRow, "type" | "created_ts" | "deadline_ts" | "x_json">, t = now()) {
+  let c = Math.max(45, Math.min(RULES.snapshotEverySecs, Math.round((r.deadline_ts - r.created_ts) / 40)));
+  if (isXPost(r.type)) {
+    const posted = r.x_json ? (JSON.parse(r.x_json) as XMeta).publishedAt : r.created_ts;
+    const age = t - posted;
+    if (age < 6 * 3600) c = Math.min(c, 5 * 60);
+    else if (age < 24 * 3600) c = Math.min(c, 10 * 60);
+  }
+  if (t < r.deadline_ts && r.deadline_ts - t <= 3600) c = Math.min(c, 5 * 60);
+  return Math.max(45, c);
+}
 
 async function takeSnapshots() {
   const rows = db
@@ -195,18 +321,30 @@ async function takeSnapshots() {
     }
   }
   if (!due.size) return;
-  const videos = [...due].filter(([id]) => !id.startsWith("UC") && !id.startsWith("demo_c_")).map(([id]) => id);
-  const channels = [...due].filter(([id]) => id.startsWith("UC") || id.startsWith("demo_c_")).map(([id]) => id);
-  const [vs, cs] = await Promise.all([fetchTargets(videos, "video"), fetchTargets(channels, "channel")]);
+  const ids = [...due.keys()];
+  const xPosts = ids.filter((id) => id.startsWith(X_POST_PREFIX));
+  const xAccounts = ids.filter((id) => id.startsWith(X_ACCOUNT_PREFIX));
+  const yt = ids.filter((id) => !id.startsWith(X_POST_PREFIX) && !id.startsWith(X_ACCOUNT_PREFIX));
+  const videos = yt.filter((id) => !id.startsWith("UC") && !id.startsWith("demo_c_"));
+  const channels = yt.filter((id) => id.startsWith("UC") || id.startsWith("demo_c_"));
+  const [vs, cs, xp, xa] = await Promise.all([
+    videos.length ? fetchTargets(videos, "video") : new Map(),
+    channels.length ? fetchTargets(channels, "channel") : new Map(),
+    xPosts.length ? fetchXPosts(xPosts) : new Map(),
+    xAccounts.length ? fetchXAccounts(xAccounts) : new Map(),
+  ]);
+  // X: a round where neither source answered is "unknown", never "deleted" (that needs both sources to agree)
+  for (const id of [...xPosts, ...xAccounts]) {
+    const v = xp.get(id) ?? xa.get(id);
+    if (v) insertSnapshot(id, snapshotOf(v, t, lastSnapshot(id)));
+  }
   for (const id of [...videos, ...channels]) {
     const v = vs.get(id) ?? cs.get(id);
     const prev = lastSnapshot(id);
     // key-less (RSS) mode cannot prove a video was removed: skip instead of marking it unavailable
     if (!v && !isSim(id) && !authoritativeMissing()) continue;
     const snap = v
-      ? v.kind === "video"
-        ? { ts: t, views: v.views, likes: v.likes, comments: v.comments, subs: v.channelSubs, available: v.available }
-        : { ts: t, views: v.views, likes: 0, comments: 0, subs: v.subs, available: v.available }
+      ? snapshotOf(v, t)
       : { ts: t, views: prev?.views ?? 0, likes: prev?.likes ?? 0, comments: prev?.comments ?? 0, subs: prev?.subs ?? 0, available: false };
     insertSnapshot(id, snap);
   }
@@ -227,6 +365,24 @@ async function takeSnapshots() {
 }
 
 // ---------------------------------------------------------------- lifecycle
+
+/**
+ * X: the value AT the deadline, interpolated between the last reading before it
+ * and the first one after it (both must be within 20 min of the deadline,
+ * otherwise the first reading after it is used as is). A post can gain
+ * thousands of likes in the minutes after the bell; those must not count.
+ */
+export function deadlineValue(r: Pick<MarketRow, "type" | "target_id" | "deadline_ts">, after: Snapshot) {
+  const vAfter = valueOf(r.type, after);
+  const before = db
+    .prepare("SELECT * FROM snapshots WHERE target_id = ? AND ts < ? AND available = 1 ORDER BY ts DESC LIMIT 1")
+    .get(r.target_id, r.deadline_ts) as (Snapshot & { reposts?: number }) | undefined;
+  if (!before || after.ts === r.deadline_ts) return vAfter;
+  if (r.deadline_ts - before.ts > 20 * 60 || after.ts - r.deadline_ts > 20 * 60) return vAfter;
+  const vBefore = valueOf(r.type, { ...before, reposts: before.reposts ?? 0 });
+  const w = (r.deadline_ts - before.ts) / (after.ts - before.ts);
+  return Math.round(vBefore + (vAfter - vBefore) * w);
+}
 
 function decide(r: MarketRow): { outcome: "yes" | "no"; reason: string; finalValue: number } {
   const last = lastSnapshot(r.target_id);
@@ -268,7 +424,7 @@ async function advance() {
           .prepare("SELECT * FROM snapshots WHERE target_id = ? AND ts >= ? ORDER BY ts LIMIT 1")
           .get(r.target_id, r.deadline_ts) as any;
         if (!at) continue; // snapshot comes next tick
-        let measured = valueOf(r.type, at);
+        let measured = isX(r.type) ? deadlineValue(r, at) : valueOf(r.type, at);
         if (isDuel(r.type)) {
           const atB = r.versus_id
             ? (db.prepare("SELECT * FROM snapshots WHERE target_id = ? AND ts >= ? ORDER BY ts LIMIT 1").get(r.versus_id, r.deadline_ts) as any)
