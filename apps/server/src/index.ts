@@ -10,6 +10,7 @@ import { env, mockMode } from "./env";
 import { api } from "./routes";
 import { startClob } from "./clob/routes";
 import { startKeeper } from "./keeper";
+import { seedXShowcase } from "./x-showcase";
 import { renderPage, robotsTxt, sitemapXml } from "./seo";
 import { cachedOg, defaultOg, marketOgById } from "./og";
 
@@ -58,4 +59,6 @@ serve({ fetch: app.fetch, port: env.port }, (info) => {
   console.log(`[server] http://localhost:${info.port}  (${mockMode ? "YouTube public feeds (no API key) + simulation" : "YouTube Data API"})`);
   startKeeper();
   void startClob();
+  // the live deployment (keeper on) lists the one-time X showcase markets
+  if (env.keeperEnabled) void seedXShowcase().catch((e) => console.error("[x-showcase]", e));
 });
