@@ -874,7 +874,7 @@
       "no_open_vote": "Não há nenhuma votação aberta."
     },
     "dismissedTitle": "Votação descartada automaticamente.",
-    "dismissedSub": "O salto em {{date}} foi uma atualização geral do contador do YouTube (muitos vídeos sem relação subiram ao mesmo tempo), não visualizações compradas. Ninguém tinha votado, então o trading foi retomado."
+    "dismissedSub": "O alerta de {{date}} foi reavaliado e descartado: o crescimento era orgânico (por exemplo, o YouTube atualizando os contadores de muitos vídeos ao mesmo tempo, ou um público mais amplo que curte menos), não visualizações compradas. Ninguém tinha votado, então o trading foi retomado."
   },
   "footer": {
     "product": "Produto",

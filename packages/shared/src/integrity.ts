@@ -118,26 +118,35 @@ export function analyzeIntegrity(series: Snapshot[], type: MarketType, opts: Int
   }
   if (spike) signals.push(spike);
 
-  // engagement ratios on bursts (intervals adding ≥ 2% of total views)
-  const ratioSignal = (
-    key: "like_ratio" | "comment_ratio",
-    base: number,
-    pick: (iv: Interval) => number,
-  ) => {
-    if (base <= 0) return;
+  // Engagement ratios during BURSTS only. Bought views arrive as a sudden surge
+  // with almost no likes or comments. Steady growth whose like rate slowly
+  // falls is organic: a video's first viewers are fans who like a lot, later
+  // ones (suggested / browse traffic) like less. So an interval counts only
+  // when its view velocity jumps above the recent trend, and its ratio is
+  // compared with the video's RECENT ratio, not with the first snapshot.
+  const BURST = 2.5; // × the median velocity of the earlier intervals
+  const RECENT = 12; // intervals in the rolling engagement baseline
+  const ratioSignal = (key: "like_ratio" | "comment_ratio", pick: (iv: Interval) => number, fallback: number) => {
     let best: IntegritySignal | null = null;
-    for (const iv of ivs) {
+    for (let i = 3; i < ivs.length; i++) {
+      const iv = ivs[i];
+      // a burst big enough to matter: ≥ 2% of the video's views in one interval
       if (iv.dv < iv.views * 0.02 || opts.ignoreTs?.has(iv.ts)) continue;
-      const r = Math.max(pick(iv), 0) / iv.dv / base; // 1 = normal
-      const severity = clamp01((0.4 - r) / 0.4);
-      if (severity > 0 && (!best || severity > best.severity))
-        best = { key, severity, value: (Math.max(pick(iv), 0) / iv.dv), baseline: base, ts: iv.ts };
+      const earlier = ivs.slice(Math.max(0, i - RECENT), i);
+      const medV = median(ivs.slice(0, i).map((x) => Math.max(x.dv, 0) / x.dt));
+      if (medV <= 0 || Math.max(iv.dv, 0) / iv.dt / medV < BURST) continue; // not a burst
+      const recent = earlier.filter((x) => x.dv > 0).map((x) => Math.max(pick(x), 0) / x.dv);
+      const base = recent.length >= 3 ? median(recent) : fallback;
+      if (base <= 0) continue;
+      const value = Math.max(pick(iv), 0) / iv.dv;
+      const severity = clamp01((0.4 - value / base) / 0.4); // under 40% of the recent rate starts to count
+      if (severity > 0 && (!best || severity > best.severity)) best = { key, severity, value, baseline: base, ts: iv.ts };
     }
     if (best) signals.push(best);
   };
   if (engagement) {
-    ratioSignal("like_ratio", baseLike, (iv) => iv.dl);
-    ratioSignal("comment_ratio", baseComment, (iv) => iv.dc);
+    ratioSignal("like_ratio", (iv) => iv.dl, baseLike);
+    ratioSignal("comment_ratio", (iv) => iv.dc, baseComment);
   }
 
   // audit drop: views removed after the peak

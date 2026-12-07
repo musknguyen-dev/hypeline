@@ -24,7 +24,7 @@ import {
 } from "./markets";
 import { authoritativeMissing, fetchTargets, isSim, simBackfill } from "./youtube";
 import { backfillFees, settleMission } from "./creators";
-import { closeDueVotes, dismissFalseAlarm, executeRefund, needsVote, openVote } from "./votes";
+import { closeDueVotes, dismissFalseAlarm, executeRefund, hasElectorate, needsVote, openVote, restoreFalseRefunds } from "./votes";
 import { backfillTerms, flushRecords } from "./onchain";
 
 const log = (...a: unknown[]) => console.log("[keeper]", ...a);
@@ -283,11 +283,12 @@ async function advance() {
         if (!last || last.ts < r.audit_end_ts) continue;
         if (r.versus_id && (lastSnapshot(r.versus_id)?.ts ?? 0) < r.audit_end_ts) continue;
         const d = decide(r);
-        if (d.reason === "integrity") {
+        if (d.reason === "integrity" && hasElectorate(r)) {
           // flagged at the finish line without a vote yet: traders decide first
           openVote(getMarket(r.id)!, recomputeIntegrity(r));
           continue;
         }
+        // flagged and nobody traded: the organic-counts rule applies directly (NO)
         db.prepare("UPDATE markets SET status='proposed', proposed_outcome=?, outcome_reason=? WHERE id=?").run(d.outcome, d.reason, r.id);
         logEvent(r.id, "proposed", d);
       } else if ((r.status === "proposed" || r.status === "disputed") && t >= r.dispute_end_ts) {
@@ -445,6 +446,8 @@ function reviewVotes() {
     const report = recomputeIntegrity(r);
     if (dismissFalseAlarm(r as never, report)) log(`market #${r.id}: vote dismissed (score ${report.score}, platform refresh)`);
   }
+  // refunds that a mis-scored flag forced through with no ballots at all, and not executed yet
+  for (const id of restoreFalseRefunds(recomputeIntegrity)) log(`market #${id}: restored to trading (no ballots, re-scored clean)`);
 }
 
 export function startKeeper() {

@@ -79,10 +79,26 @@ type Eligible = { wallet: string; volume: number; weight: number };
 const currentVote = (marketId: number) =>
   db.prepare("SELECT * FROM integrity_votes WHERE market_id = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 1").get(marketId) as VoteRow | undefined;
 
+/** Traders who may vote on a market's integrity: everyone who traded before `at`, except the lister and the channel owner. */
+function electorate(r: MarketRow, at: number): Eligible[] {
+  const channelOwner = (db.prepare("SELECT wallet FROM channel_owners WHERE channel_id = ?").get(r.channel_id) as { wallet: string } | undefined)?.wallet;
+  const excluded = new Set([r.proposer, channelOwner].filter(Boolean));
+  const rows = db
+    .prepare("SELECT wallet, SUM(ABS(usdc)) volume FROM trades WHERE market_id = ? AND ts <= ? AND direction != 'claim' GROUP BY wallet")
+    .all(r.id, at) as { wallet: string; volume: number }[];
+  return rows.filter((x) => !excluded.has(x.wallet)).map((x) => ({ wallet: x.wallet, volume: x.volume, weight: voteWeight(x.volume) }));
+}
+
+/** A vote only makes sense when someone holds a stake to protect. */
+export const hasElectorate = (r: MarketRow) => electorate(r, now()).length > 0;
+
 /** Does this integrity report require a (new) community vote? */
 export function needsVote(r: MarketRow & { vote_state?: string; cleared_score?: number | null }, report: IntegrityReport) {
   if (["resolved", "rejected", "voting", "voiding", "voided", "pending"].includes(r.status)) return false;
   if (report.score < VOTE.triggerScore) return false;
+  // nobody traded yet: there is no one to ask and nothing to refund, so trading stays open;
+  // the flag still counts at resolution (organic-counts rule)
+  if (!hasElectorate(r)) return false;
   if (r.vote_state === "cleared") return report.score >= (r.cleared_score ?? 0) + VOTE.reopenDelta;
   return r.vote_state !== "refund";
 }
@@ -90,12 +106,7 @@ export function needsVote(r: MarketRow & { vote_state?: string; cleared_score?: 
 /** Freeze the electorate and open a vote. */
 export function openVote(r: MarketRow, report: IntegrityReport) {
   const t = now();
-  const channelOwner = (db.prepare("SELECT wallet FROM channel_owners WHERE channel_id = ?").get(r.channel_id) as { wallet: string } | undefined)?.wallet;
-  const excluded = new Set([r.proposer, channelOwner].filter(Boolean));
-  const rows = db
-    .prepare("SELECT wallet, SUM(ABS(usdc)) volume FROM trades WHERE market_id = ? AND ts <= ? AND direction != 'claim' GROUP BY wallet")
-    .all(r.id, t) as { wallet: string; volume: number }[];
-  const eligible: Eligible[] = rows.filter((x) => !excluded.has(x.wallet)).map((x) => ({ wallet: x.wallet, volume: x.volume, weight: voteWeight(x.volume) }));
+  const eligible = electorate(r, t);
   const ends = t + voteDuration(r.deadline_ts - r.created_ts);
   const id = Number(
     db
@@ -179,6 +190,35 @@ export function dismissFalseAlarm(r: MarketRow & { prev_status?: string | null }
   db.prepare("UPDATE markets SET status = ?, vote_state = 'none' WHERE id = ?").run(r.prev_status ?? "live", r.id);
   logEvent(r.id, "vote_dismissed", { vote: v.id, score: report.score, reason: "platform_refresh" });
   return true;
+}
+
+/**
+ * Undo community refunds that should not have happened: the vote closed on
+ * "no quorum" without a single ballot, the refund has not been executed yet
+ * (that only happens after trading closes), and either the current engine
+ * scores the market under the trigger or nobody was eligible to vote at all.
+ * The market goes back to where it was; the vote is recorded as dismissed.
+ * Returns the restored market ids.
+ */
+export function restoreFalseRefunds(rescore: (r: MarketRow) => IntegrityReport): number[] {
+  const restored: number[] = [];
+  const rows = db.prepare("SELECT * FROM markets WHERE status = 'voiding'").all() as unknown as (MarketRow & { prev_status: string | null })[];
+  for (const r of rows) {
+    const v = currentVote(r.id);
+    if (!v || v.status !== "closed" || v.result !== "refund" || v.basis !== "no_quorum") continue;
+    const ballots = (db.prepare("SELECT COUNT(*) n FROM integrity_ballots WHERE vote_id = ?").get(v.id) as { n: number }).n;
+    const paid = (db.prepare("SELECT COUNT(*) n FROM market_refunds WHERE market_id = ?").get(r.id) as { n: number }).n;
+    if (ballots > 0 || paid > 0 || r.resolve_tx) continue;
+    const report = rescore(r);
+    // nobody could vote: under the current rules no vote would have opened (the flag still counts at resolution)
+    const noElectorate = (JSON.parse(v.eligible) as Eligible[]).length === 0;
+    if (report.score >= VOTE.triggerScore && !noElectorate) continue;
+    db.prepare("UPDATE integrity_votes SET result = 'continue', basis = 'dismissed' WHERE id = ?").run(v.id);
+    db.prepare("UPDATE markets SET status = ?, vote_state = 'none', outcome_reason = NULL WHERE id = ?").run(r.prev_status ?? "live", r.id);
+    logEvent(r.id, "vote_dismissed", { vote: v.id, score: report.score, reason: "rescored_clean" });
+    restored.push(r.id);
+  }
+  return restored;
 }
 
 /** Close votes that ended. Called by the keeper every tick. */

@@ -166,6 +166,30 @@ describe("integrity", () => {
     expect(r.signals.map((x) => x.key)).toEqual(expect.arrayContaining(["velocity_spike", "like_ratio"]));
   });
 
+  it("steady growth whose like rate fades (broader audience) is not flagged", () => {
+    // the aCookieGod case: fans like 4% early, later viewers ~1%, no burst
+    const s: Snapshot[] = [];
+    let views = 100_000;
+    let likes = 4_000;
+    for (let i = 0; i < 48; i++) {
+      const add = 3_000 + (i % 3) * 300;
+      views += add;
+      likes += Math.round(add * Math.max(0.01, 0.04 - i * 0.002));
+      s.push({ ts: i * 900, views, likes, comments: Math.round(views * 0.001), subs: 8_000_000 });
+    }
+    const r = analyzeIntegrity(s, "video_views");
+    expect(r.signals.some((x) => x.key === "like_ratio")).toBe(false);
+    expect(r.level).toBe("clean");
+  });
+
+  it("a burst with normal likes is not a like-ratio signal", () => {
+    const s = organic();
+    const last = s[s.length - 1];
+    s.push({ ts: last.ts + 900, views: last.views + 40_000, likes: last.likes + 1_600, comments: last.comments + 160, subs: 50_000 });
+    const r = analyzeIntegrity(s, "video_views");
+    expect(r.signals.some((x) => x.key === "like_ratio")).toBe(false);
+  });
+
   it("views purged during the audit window are flagged", () => {
     const s = organic();
     const last = s[s.length - 1];
@@ -188,10 +212,10 @@ describe("integrity", () => {
 
 describe("integrity for batch-updated sources (RSS)", () => {
   it("does not accuse on like ratios when engagement counts are unreliable", () => {
-    // views grow steadily, ratings refresh late: a naive like-ratio check would flag this
+    // views grow steadily, ratings refresh late: no burst, so it is never an accusation
     const s: Snapshot[] = [];
     for (let i = 0; i < 24; i++) s.push({ ts: i * 3600, views: 100_000 + i * 5_000, likes: 4_000, comments: 0, subs: 0 });
-    expect(analyzeIntegrity(s, "video_views").signals.some((x) => x.key === "like_ratio")).toBe(true);
+    expect(analyzeIntegrity(s, "video_views").signals.some((x) => x.key === "like_ratio")).toBe(false);
     const r = analyzeIntegrity(s, "video_views", { engagement: false, resampleSecs: 3600 });
     expect(r.signals.some((x) => x.key === "like_ratio")).toBe(false);
     expect(r.level).toBe("clean");
