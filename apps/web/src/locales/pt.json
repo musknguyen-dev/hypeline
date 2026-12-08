@@ -15,7 +15,8 @@
     "cash": "Saldo",
     "createShort": "Criar",
     "home": "Início",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "oracle": "Oráculo"
   },
   "account": {
     "connect": "Conectar",
@@ -89,6 +90,7 @@
     },
     "sort": {
       "label": "Ordenar",
+      "upcoming": "Abertos · fecham logo",
       "volume": "Volume",
       "newest": "Mais recentes",
       "ending": "Terminam em breve",
@@ -1276,6 +1278,100 @@
         "unrecognized": "Não foi possível ler esse link do X",
         "empty": "Cole um link do X"
       }
+    }
+  },
+  "oracle": {
+    "kicker": "Oráculo ao vivo",
+    "title": "Todo mercado, on-chain, desde o momento em que é listado",
+    "sub": "Cada listagem aparece aqui assim que é enviada. Acompanhe do depósito do criador até o mercado pm-AMM na Solana, as leituras do oráculo, os registros memo publicados e a liquidação final — cada etapa leva à sua transação.",
+    "stat": {
+      "listed": "Listagens",
+      "onchain": "On-chain",
+      "queued": "Na fila",
+      "readings": "Leituras",
+      "records": "Registros memo",
+      "anchor": "Última âncora"
+    },
+    "keeper": "Carteira do oráculo",
+    "lastAnchor": "Última âncora",
+    "yours": {
+      "pending": "Seu mercado foi enviado: o oráculo está listando na Solana",
+      "live": "Seu mercado já está on-chain",
+      "open": "Abrir mercado",
+      "dismiss": "Fechar"
+    },
+    "stage": {
+      "all": "Todos",
+      "submitted": "Na fila",
+      "trading": "Em negociação",
+      "measuring": "Medindo",
+      "settled": "Liquidados",
+      "rejected": "Rejeitados"
+    },
+    "platform": {
+      "all": "Todos"
+    },
+    "search": "Busque por título, canal, carteira, PDA ou #id",
+    "empty": "Nenhuma listagem com este filtro ainda.",
+    "more": "Ver mais (faltam {{n}})",
+    "listed": "listado {{t}}",
+    "pending": "pendente",
+    "step": {
+      "submitted": "Enviado",
+      "onchain": "On-chain",
+      "trading": "Negociação",
+      "measuring": "Medindo",
+      "settled": "Liquidado"
+    },
+    "proof": {
+      "bond": "tx depósito",
+      "byHypeline": "pela Hypeline",
+      "createTx": "tx criação",
+      "queued": "na fila",
+      "retrying": "tentando de novo",
+      "resolveTx": "tx resolução",
+      "refunded": "reembolsado"
+    },
+    "fact": {
+      "source": "Fonte",
+      "readings": "Leituras",
+      "progress": "Agora / meta",
+      "integrity": "Integridade",
+      "head": "Topo da cadeia",
+      "records": "Registros on-chain",
+      "bond": "Depósito",
+      "pool": "Liquidez inicial"
+    },
+    "bond": {
+      "held": "retido",
+      "refunded": "devolvido",
+      "slashed": "confiscado",
+      "none": "—"
+    },
+    "kind": {
+      "terms": "termos",
+      "measured": "medido",
+      "proposed": "proposto",
+      "vote_opened": "votação aberta",
+      "vote_closed": "votação encerrada",
+      "vote_cancelled": "votação cancelada",
+      "resolved": "resolvido",
+      "refunded": "reembolsado",
+      "bond_slashed": "depósito confiscado",
+      "creator_mission": "prêmio ao criador"
+    },
+    "feed": "Atividade do oráculo",
+    "event": {
+      "listed": "Listado por {{who}}",
+      "record": "Publicado: {{kind}}",
+      "anchor": "Ancoradas {{n}} cadeias de leituras"
+    },
+    "how": {
+      "title": "Como conferir você mesmo",
+      "1": "Depósito e taxa são uma única transferência à tesouraria: abra a tx do depósito.",
+      "2": "O keeper cria o mercado pm-AMM: a PDA é a conta do mercado na Solana.",
+      "3": "Cada leitura é encadeada com SHA-256; os topos são ancorados na Solana a cada hora.",
+      "4": "Termos, medições e resultados são registros memo: refaça o hash e compare no Solscan."
     }
   }
 }

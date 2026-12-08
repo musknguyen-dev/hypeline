@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Bookmark, Eye, Gauge, Heart, MessageCircle, Repeat2, ThumbsUp, TrendingDown, TrendingUp, Users, Zap } from "lucide-react";
 import type { MarketType, Snapshot, TargetStats } from "@hypeline/shared";
-import { fmtCompact, fmtDuration, fmtInt, nowSecs } from "../lib/format";
+import { fmtCompact, fmtTarget, fmtDuration, fmtInt, nowSecs } from "../lib/format";
 import { PolyChart } from "./PolyChart";
 import { CountUp, cx } from "./ui";
 
@@ -187,7 +187,7 @@ export function MetricsChart({
                 ]
               : [{ key: metric, label: t(metricKey(type, metric)), color: METRIC_COLOR[metric], points: pts, area: true }]
           }
-          refY={isMain && !duel ? [{ v: threshold, label: `${t("detail.target")} ${fmtCompact(threshold)}`, color: "var(--yes)" }] : []}
+          refY={isMain && !duel ? [{ v: threshold, label: `${t("detail.target")} ${fmtTarget(threshold)}`, color: "var(--yes)" }] : []}
           refX={toDeadline ? [{ ts: deadlineTs, label: t("detail.deadline"), color: "var(--accent-2)" }] : []}
         />
       )}

@@ -15,6 +15,7 @@ import {
   type XMeta,
   isDuel,
   isX,
+  reachedTarget,
   isXTargetId,
   metricOf,
 } from "@hypeline/shared";
@@ -273,7 +274,7 @@ export const listVersion = (includeSim = false) => cachedList(includeSim).versio
 // ---------------------------------------------------------------- paging (home grid)
 
 export const MARKET_FILTERS = ["all", "trending", "new", "ending", "views", "subs", "channel_views", "duel", "x", "resolved"] as const;
-export const MARKET_SORTS = ["volume", "newest", "ending", "chance"] as const;
+export const MARKET_SORTS = ["upcoming", "volume", "newest", "ending", "chance"] as const;
 export type MarketFilter = (typeof MARKET_FILTERS)[number];
 export type MarketSort = (typeof MARKET_SORTS)[number];
 
@@ -316,7 +317,11 @@ export function pageMarkets(opts: { filter: MarketFilter; sort: MarketSort; offs
       xs = all;
   }
   const s: MarketSort = opts.filter === "ending" ? "ending" : opts.filter === "new" ? "newest" : opts.sort;
+  // default order: markets still racing to their target, the soonest to close first;
+  // then markets that already hit it, then anything not tradable, resolved last
+  const tier = (m: ListItem) => (m.status === "live" ? (reachedTarget(m) ? 1 : 0) : isActive(m) ? 2 : 3);
   const key: Record<MarketSort, (m: ListItem) => number> = {
+    upcoming: (m) => tier(m) * 1e12 + (m.status === "resolved" || m.status === "voided" ? -m.timeline.closeTs : m.timeline.closeTs),
     volume: (m) => -(m.volume * 10 + m.traders + (m.status === "live" ? 1 : 0)),
     newest: (m) => -m.timeline.createdTs,
     ending: (m) => m.timeline.closeTs,
@@ -352,7 +357,7 @@ export function featuredMarkets(n = 5) {
     return ((m.stats.d24 as Record<string, number | undefined>)[k] ?? 0) / Math.max((m.stats as unknown as Record<string, number>)[k] ?? 0, 1);
   };
   return listMarkets(false)
-    .filter((m) => m.status === "live")
+    .filter((m) => m.status === "live" && !reachedTarget(m))
     .sort((a, b) => b.volume - a.volume || b.traders - a.traders || growth(b) - growth(a) || b.current - a.current)
     .slice(0, n);
 }

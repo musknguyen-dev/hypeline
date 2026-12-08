@@ -18,6 +18,7 @@ import {
   Moon,
   Palette,
   Plus,
+  Radio,
   RefreshCw,
   Search,
   Settings2,
@@ -321,6 +322,12 @@ function GuestMenu() {
         <>
           <SettingsRows />
           <div className="my-1 h-px bg-line" />
+          <Link to="/oracle">
+            <MenuItem>
+              <Radio className="size-4" />
+              {t("nav.oracle")}
+            </MenuItem>
+          </Link>
           <Link to="/how-it-works">
             <MenuItem>
               <Settings2 className="size-4" />
@@ -554,6 +561,12 @@ function AccountMenu() {
                 {t("nav.portfolio")}
               </MenuItem>
             </Link>
+            <Link to="/oracle" onClick={close}>
+              <MenuItem>
+                <Radio className="size-4" />
+                {t("nav.oracle")}
+              </MenuItem>
+            </Link>
             {acc.signedIn && (
               <MenuItem
                 onClick={() => {
@@ -628,6 +641,12 @@ export function Header() {
           <nav className="hidden items-center gap-0.5 xl:flex">
             <NavLink to="/" end className={navLink}>
               {t("nav.markets")}
+            </NavLink>
+            <NavLink to="/oracle" className={navLink}>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-no live-dot" />
+                {t("nav.oracle")}
+              </span>
             </NavLink>
             <NavLink to="/leaderboard" className={navLink}>
               {t("nav.leaderboard")}

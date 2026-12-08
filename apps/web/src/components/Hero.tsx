@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Clock, Eye, Heart, Repeat2, ThumbsUp, TrendingUp, Users } from "lucide-react";
-import { marketPath } from "@hypeline/shared";
+import { marketPath, reachedTarget } from "@hypeline/shared";
 import type { MarketListItem } from "../lib/api";
-import { fmtCompact, fmtDuration, nowSecs } from "../lib/format";
+import { fmtCompact, fmtCount, fmtTarget, fmtDuration, nowSecs } from "../lib/format";
 import { ChannelLine, DuelBar, MarketThumb, ProgressBar, useQuestion } from "./market";
 import { CountUp, cx } from "./ui";
 
@@ -22,7 +22,8 @@ const AUTOPLAY_MS = 7000;
 
 /** Most attractive live markets: featured first, then traded, then fast-growing. */
 export function pickFeatured(markets: MarketListItem[], n = 5) {
-  const live = markets.filter((m) => m.status === "live");
+  // a market that already hit its target is no longer a question: keep it off the banner
+  const live = markets.filter((m) => m.status === "live" && !reachedTarget(m));
   const growth = (m: MarketListItem) => (m.stats ? d24Of(m) / Math.max(totalOf(m), 1) : 0);
   return [...live].sort((a, b) => b.volume - a.volume || b.traders - a.traders || growth(b) - growth(a) || b.current - a.current).slice(0, n);
 }
@@ -143,7 +144,7 @@ export function HeroCarousel({ markets, onTrade }: { markets: MarketListItem[]; 
                 <>
                   <div className="mb-1.5 flex items-baseline justify-between text-xs">
                     <span className="font-semibold tabular">
-                      {fmtCompact(m.current)} <span className="font-normal text-fg-3">/ {fmtCompact(m.threshold)}</span>
+                      {fmtCount(m.current, m.threshold)} <span className="font-normal text-fg-3">/ {fmtTarget(m.threshold)}</span>
                     </span>
                     <span className={cx("font-bold tabular", reached ? "text-yes" : "text-accent")}>{Math.round((m.current / m.threshold) * 100)}%</span>
                   </div>

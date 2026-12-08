@@ -216,7 +216,7 @@ export const useMints = () =>
 
 export const PAGE_SIZE = 12;
 export type MarketFilterKey = "all" | "trending" | "new" | "ending" | "views" | "subs" | "channel_views" | "duel" | "x" | "resolved";
-export type MarketSortKey = "volume" | "newest" | "ending" | "chance";
+export type MarketSortKey = "upcoming" | "volume" | "newest" | "ending" | "chance";
 export interface MarketPage {
   items: MarketListItem[];
   total: number;

@@ -170,6 +170,7 @@ function Footer() {
       links: [
         { to: "/", label: t("nav.markets") },
         ...(CREATE_ENABLED ? [{ to: "/create", label: t("nav.create") }] : []),
+        { to: "/oracle", label: t("nav.oracle") },
         { to: "/activity", label: t("home.activity") },
         { to: "/leaderboard", label: t("nav.leaderboard") },
       ],

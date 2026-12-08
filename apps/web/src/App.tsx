@@ -18,6 +18,7 @@ import { ProfilePage } from "./pages/Profile";
 import { SearchPage } from "./pages/Search";
 import { CreatorPage } from "./pages/Creator";
 import { TransparencyPage } from "./pages/Transparency";
+import { OraclePage } from "./pages/Oracle";
 import { RewardsPage } from "./pages/Rewards";
 import { ActivityPage } from "./pages/Activity";
 import { LegalPage } from "./pages/Legal";
@@ -53,6 +54,7 @@ export function App() {
                     <Route path="creator/:channelId" element={<CreatorPage />} />
                     <Route path="how-it-works" element={<HowPage />} />
                     <Route path="transparency" element={<TransparencyPage />} />
+                    <Route path="oracle" element={<OraclePage />} />
                     <Route path="rewards" element={<RewardsPage />} />
                     <Route path="activity" element={<ActivityPage />} />
                     <Route path="terms" element={<LegalPage doc="terms" />} />

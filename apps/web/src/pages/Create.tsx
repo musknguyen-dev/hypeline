@@ -25,7 +25,7 @@ import { XLogo, XThumb, XVerified } from "../components/x";
 import { api, ApiError, useConfig, type Preview } from "../lib/api";
 import { useAccount } from "../lib/account";
 import { bondTransfer, txErrorMessage } from "../lib/solana";
-import { fmtCompact, fmtDate, fmtInt, fmtPct, fmtRelative, fmtUsd, nowSecs } from "../lib/format";
+import { fmtCompact, fmtTarget, fmtDate, fmtInt, fmtPct, fmtRelative, fmtUsd, nowSecs } from "../lib/format";
 import { isSimTarget, ProgressBar } from "../components/market";
 import { Avatar, Badge, Button, Card, cx, Skeleton } from "../components/ui";
 
@@ -192,7 +192,7 @@ export function CreatePage() {
   const questionText =
     target && threshold
       ? t(`question.${type}`, {
-          target: fmtCompact(threshold),
+          target: fmtTarget(threshold),
           date: fmtDate(deadlineTs, false),
           channel: target.kind === "video" ? target.channelTitle : target.kind === "x_post" ? target.authorName : target.kind === "x_account" ? target.handle : target.title,
           versus: p?.versus?.target.kind === "video" ? p.versus.target.channelTitle : "",
@@ -212,8 +212,9 @@ export function CreatePage() {
       setStage("creating");
       const { id } = await api<{ id: number }>("/markets", { method: "POST", json: { ...body, bondTx } });
       toast.success(t("create.success"));
-      // the pool exists once the keeper lists it on-chain: the market page then offers the boost deposit
-      nav(`/market/${id}${boost > 0 ? `?boost=${boost}` : ""}`);
+      // the pool exists once the keeper lists it on-chain: the market page then offers the boost deposit.
+      // Otherwise land on the oracle feed, where the listing shows up at once and its on-chain steps fill in live.
+      nav(boost > 0 ? `/market/${id}?boost=${boost}` : `/oracle?new=${id}`);
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : t(`trade.errors.${txErrorMessage(e)}`, { defaultValue: txErrorMessage(e) });
       toast.error(msg);
@@ -449,7 +450,7 @@ export function CreatePage() {
                         threshold === s.threshold && !customText ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong",
                       )}
                     >
-                      <div className="text-base font-extrabold tabular">{fmtCompact(s.threshold)}</div>
+                      <div className="text-base font-extrabold tabular">{fmtTarget(s.threshold)}</div>
                       <div className="text-xs text-fg-3">{t("create.chance", { p: fmtPct(s.probability) })}</div>
                     </button>
                   ))}

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, Ban, CheckCircle2, Clock, Eye, FlaskConical, Gavel, Layers, Loader2, Lock, RotateCcw, ScanSearch, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import { marketPath, type IntegrityLevel, type MarketDTO, type MarketStatus } from "@hypeline/shared";
 import { Avatar, Badge, cx, Thumb, useNow, VerifiedSeal, WalletAvatar } from "./ui";
-import { fmtCompact, fmtDate, fmtDuration, fmtMoney, fmtPct, shortAddr } from "../lib/format";
+import { fmtCompact, fmtCount, fmtTarget, fmtDate, fmtDuration, fmtMoney, fmtPct, shortAddr } from "../lib/format";
 import { useConfig, type MarketListItem } from "../lib/api";
 import { XLogo, XThumb, XVerified } from "./x";
 
@@ -12,7 +12,7 @@ export function useQuestion() {
   const { t } = useTranslation();
   return (m: Pick<MarketDTO, "type" | "threshold" | "timeline" | "channelTitle"> & { versus?: { channelTitle: string } | null }) =>
     t(`question.${m.type}`, {
-      target: fmtCompact(m.threshold),
+      target: fmtTarget(m.threshold),
       date: fmtDate(m.timeline.deadlineTs, false),
       channel: m.channelTitle.trim(),
       versus: (m.versus?.channelTitle ?? "").trim(),
@@ -96,7 +96,7 @@ export function MarketProgress({ m }: { m: MarketDTO }) {
     <div>
       <div className="mb-1.5 flex items-baseline justify-between text-xs">
         <span className="font-semibold tabular">
-          {fmtCompact(m.current)} <span className="font-normal text-fg-3">/ {fmtCompact(m.threshold)} {metricLabel(m.type)}</span>
+          {fmtCount(m.current, m.threshold)} <span className="font-normal text-fg-3">/ {fmtTarget(m.threshold)} {metricLabel(m.type)}</span>
         </span>
         <span className={cx("font-bold tabular", reached ? "text-yes" : "text-accent")}>
           {reached ? t("card.reached") : progressPct(m.current / m.threshold)}

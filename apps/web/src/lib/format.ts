@@ -8,6 +8,32 @@ const loc = () => {
 export const fmtCompact = (n: number) =>
   new Intl.NumberFormat(loc(), { notation: "compact", maximumFractionDigits: n >= 1000 ? 1 : 0 }).format(n);
 
+const unitOf = (n: number) => (Math.abs(n) >= 1e9 ? 1e9 : Math.abs(n) >= 1e6 ? 1e6 : Math.abs(n) >= 1e3 ? 1e3 : 1);
+
+/** Fraction digits needed to write `n` exactly in compact notation (41,950,000 → 2: "41.95M"). */
+const exactDigits = (n: number) => {
+  const u = unitOf(n);
+  let d = 0;
+  while (d < 3 && Math.round((n / u) * 10 ** d) / 10 ** d !== n / u) d++;
+  return d;
+};
+
+/** A target, shown exactly: 41,950,000 → "41.95M" (never rounded to "42M"). */
+export const fmtTarget = (n: number) => new Intl.NumberFormat(loc(), { notation: "compact", maximumFractionDigits: exactDigits(n) }).format(n);
+
+/**
+ * A live count, rounded DOWN so it never looks like it reached a target it has
+ * not (99,960 → "99.9K", not "100K"), with as many decimals as the target it is
+ * compared to (41,893,000 vs 41.95M → "41.89M").
+ */
+export const fmtCount = (n: number, target?: number) => {
+  const u = unitOf(n);
+  if (u === 1) return fmtInt(n);
+  const d = Math.max(1, target && unitOf(target) === u ? exactDigits(target) : 1);
+  const v = (Math.floor((n / u) * 10 ** d) / 10 ** d) * u;
+  return new Intl.NumberFormat(loc(), { notation: "compact", maximumFractionDigits: d }).format(v);
+};
+
 export const fmtInt = (n: number) => new Intl.NumberFormat(loc(), { maximumFractionDigits: 0 }).format(n);
 
 export const fmtUsd = (n: number, digits = 2) =>

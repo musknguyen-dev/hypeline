@@ -15,7 +15,8 @@
     "cash": "Cash",
     "createShort": "Create",
     "home": "Home",
-    "profile": "Profile"
+    "profile": "Profile",
+    "oracle": "Oracle"
   },
   "account": {
     "connect": "Connect",
@@ -89,6 +90,7 @@
     },
     "sort": {
       "label": "Sort",
+      "upcoming": "Open · closing soon",
       "volume": "Volume",
       "newest": "Newest",
       "ending": "Ending soon",
@@ -1276,6 +1278,100 @@
         "unrecognized": "Could not read that X link",
         "empty": "Paste an X link"
       }
+    }
+  },
+  "oracle": {
+    "kicker": "Live oracle",
+    "title": "Every market, on-chain, the moment it's listed",
+    "sub": "Each listing appears here as soon as it is submitted. Follow it from the creator's bond payment to its pm-AMM market on Solana, the readings the oracle takes, the memo records it commits and the final settlement — every step links to its transaction.",
+    "stat": {
+      "listed": "Listings",
+      "onchain": "On-chain",
+      "queued": "Queued",
+      "readings": "Readings",
+      "records": "Memo records",
+      "anchor": "Last anchor"
+    },
+    "keeper": "Oracle wallet",
+    "lastAnchor": "Last chain anchor",
+    "yours": {
+      "pending": "Your market was submitted: the oracle is listing it on Solana",
+      "live": "Your market is live on-chain",
+      "open": "Open market",
+      "dismiss": "Dismiss"
+    },
+    "stage": {
+      "all": "All",
+      "submitted": "Queued",
+      "trading": "Trading",
+      "measuring": "Measuring",
+      "settled": "Settled",
+      "rejected": "Rejected"
+    },
+    "platform": {
+      "all": "All"
+    },
+    "search": "Search by title, channel, wallet, PDA or #id",
+    "empty": "No listing matches this filter yet.",
+    "more": "Show more ({{n}} left)",
+    "listed": "listed {{t}}",
+    "pending": "pending",
+    "step": {
+      "submitted": "Submitted",
+      "onchain": "On-chain",
+      "trading": "Trading",
+      "measuring": "Measuring",
+      "settled": "Settled"
+    },
+    "proof": {
+      "bond": "bond tx",
+      "byHypeline": "by Hypeline",
+      "createTx": "create tx",
+      "queued": "queued",
+      "retrying": "retrying",
+      "resolveTx": "resolve tx",
+      "refunded": "refunded"
+    },
+    "fact": {
+      "source": "Source",
+      "readings": "Readings",
+      "progress": "Now / target",
+      "integrity": "Integrity",
+      "head": "Chain head",
+      "records": "On-chain records",
+      "bond": "Creator bond",
+      "pool": "Pool seed"
+    },
+    "bond": {
+      "held": "held",
+      "refunded": "refunded",
+      "slashed": "slashed",
+      "none": "—"
+    },
+    "kind": {
+      "terms": "terms",
+      "measured": "measured",
+      "proposed": "proposed",
+      "vote_opened": "vote opened",
+      "vote_closed": "vote closed",
+      "vote_cancelled": "vote cancelled",
+      "resolved": "resolved",
+      "refunded": "refunded",
+      "bond_slashed": "bond slashed",
+      "creator_mission": "creator reward"
+    },
+    "feed": "Oracle feed",
+    "event": {
+      "listed": "Listed by {{who}}",
+      "record": "Committed: {{kind}}",
+      "anchor": "Anchored {{n}} snapshot chains"
+    },
+    "how": {
+      "title": "How to check it yourself",
+      "1": "The bond and creation fee are one transfer to the treasury: open the bond tx.",
+      "2": "The keeper creates the pm-AMM market: the PDA is the market account on Solana.",
+      "3": "Each reading is SHA-256 chained; the chain heads are anchored on Solana every hour.",
+      "4": "Terms, measurements and outcomes are memo records: re-hash them and compare with Solscan."
     }
   }
 }

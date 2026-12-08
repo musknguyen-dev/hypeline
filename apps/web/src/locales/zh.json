@@ -15,7 +15,8 @@
     "cash": "现金",
     "createShort": "创建",
     "home": "首页",
-    "profile": "我的"
+    "profile": "我的",
+    "oracle": "预言机"
   },
   "account": {
     "connect": "连接",
@@ -89,6 +90,7 @@
     },
     "sort": {
       "label": "排序",
+      "upcoming": "未达成 · 即将截止",
       "volume": "交易量",
       "newest": "最新",
       "ending": "即将截止",
@@ -1274,6 +1276,100 @@
         "unrecognized": "无法识别该 X 链接",
         "empty": "请粘贴 X 链接"
       }
+    }
+  },
+  "oracle": {
+    "kicker": "实时预言机",
+    "title": "每个市场，一提交就上链可查",
+    "sub": "每个市场一提交就会出现在这里。从创建者的保证金转账，到 Solana 上的 pm-AMM 市场、预言机的每次读数、写入链上的 memo 记录以及最终结算，每一步都链接到对应交易。",
+    "stat": {
+      "listed": "已提交",
+      "onchain": "已上链",
+      "queued": "排队中",
+      "readings": "读数",
+      "records": "Memo 记录",
+      "anchor": "最近锚定"
+    },
+    "keeper": "预言机钱包",
+    "lastAnchor": "最近链锚定",
+    "yours": {
+      "pending": "你的市场已提交，预言机正在 Solana 上创建",
+      "live": "你的市场已上链",
+      "open": "打开市场",
+      "dismiss": "关闭"
+    },
+    "stage": {
+      "all": "全部",
+      "submitted": "排队中",
+      "trading": "交易中",
+      "measuring": "测量中",
+      "settled": "已结算",
+      "rejected": "已拒绝"
+    },
+    "platform": {
+      "all": "全部"
+    },
+    "search": "按标题、频道、钱包、PDA 或 #编号搜索",
+    "empty": "暂无符合条件的市场。",
+    "more": "显示更多（还有 {{n}} 个）",
+    "listed": "{{t}}提交",
+    "pending": "待上链",
+    "step": {
+      "submitted": "已提交",
+      "onchain": "已上链",
+      "trading": "交易中",
+      "measuring": "测量中",
+      "settled": "已结算"
+    },
+    "proof": {
+      "bond": "保证金交易",
+      "byHypeline": "由 Hypeline",
+      "createTx": "创建交易",
+      "queued": "排队中",
+      "retrying": "重试中",
+      "resolveTx": "结算交易",
+      "refunded": "已退款"
+    },
+    "fact": {
+      "source": "数据源",
+      "readings": "读数",
+      "progress": "当前 / 目标",
+      "integrity": "真实性",
+      "head": "链头哈希",
+      "records": "链上记录",
+      "bond": "创建者保证金",
+      "pool": "初始流动性"
+    },
+    "bond": {
+      "held": "托管中",
+      "refunded": "已退还",
+      "slashed": "已罚没",
+      "none": "—"
+    },
+    "kind": {
+      "terms": "条款",
+      "measured": "测量",
+      "proposed": "提议结果",
+      "vote_opened": "发起投票",
+      "vote_closed": "投票结束",
+      "vote_cancelled": "投票取消",
+      "resolved": "结算",
+      "refunded": "退款",
+      "bond_slashed": "罚没保证金",
+      "creator_mission": "创作者奖励"
+    },
+    "feed": "预言机动态",
+    "event": {
+      "listed": "{{who}} 提交了市场",
+      "record": "已上链：{{kind}}",
+      "anchor": "锚定了 {{n}} 条读数链"
+    },
+    "how": {
+      "title": "如何自行验证",
+      "1": "保证金和创建费是一笔转入金库的交易：打开保证金交易即可查看。",
+      "2": "Keeper 创建 pm-AMM 市场：PDA 就是 Solana 上的市场账户。",
+      "3": "每次读数都用 SHA-256 串联，链头每小时锚定到 Solana。",
+      "4": "条款、测量和结果都是 memo 记录：重新计算哈希并在 Solscan 上比对。"
     }
   }
 }

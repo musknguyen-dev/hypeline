@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowUpDown, BarChart3, ChevronDown, ChevronLeft, ChevronRight, Clock, LayoutGrid, Percent, Sparkles } from "lucide-react";
+import { ArrowUpDown, BarChart3, ChevronDown, ChevronLeft, ChevronRight, Clock, Hourglass, LayoutGrid, Percent, Sparkles } from "lucide-react";
 import { PAGE_SIZE, useFeatured, useMarket, useMarketPages, type MarketListItem } from "../lib/api";
 import { MarketCard, MarketCardSkeleton, useQuestion } from "../components/market";
 import { HeroCarousel } from "../components/Hero";
@@ -12,7 +12,7 @@ import { useSeo } from "../lib/seo";
 import { XLogo } from "../components/x";
 
 type Filter = "all" | "trending" | "new" | "ending" | "views" | "subs" | "channel_views" | "duel" | "x" | "resolved";
-type Sort = "volume" | "newest" | "ending" | "chance";
+type Sort = "upcoming" | "volume" | "newest" | "ending" | "chance";
 
 const SCROLLING: Filter[] = ["trending", "new", "ending", "x", "views", "duel", "subs", "channel_views", "resolved"];
 
@@ -21,7 +21,7 @@ export function HomePage() {
   useSeo({ path: "/" });
   const featured = useFeatured();
   const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<Sort>("volume");
+  const [sort, setSort] = useState<Sort>("upcoming");
   const [quick, setQuick] = useState<{ id: number; side: "yes" | "no" } | null>(null);
   const pages = useMarketPages(filter, sort);
 
@@ -61,6 +61,7 @@ export function HomePage() {
           label={<span className="hidden sm:inline">{t("home.sort.label")}</span>}
           icon={<ArrowUpDown className="size-3.5" />}
           options={[
+            { value: "upcoming", label: t("home.sort.upcoming"), icon: <Hourglass className="size-4" /> },
             { value: "volume", label: t("home.sort.volume"), icon: <BarChart3 className="size-4" /> },
             { value: "newest", label: t("home.sort.newest"), icon: <Sparkles className="size-4" /> },
             { value: "ending", label: t("home.sort.ending"), icon: <Clock className="size-4" /> },

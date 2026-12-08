@@ -15,7 +15,8 @@
     "cash": "현금",
     "createShort": "만들기",
     "home": "홈",
-    "profile": "프로필"
+    "profile": "프로필",
+    "oracle": "오라클"
   },
   "account": {
     "connect": "연결",
@@ -89,6 +90,7 @@
     },
     "sort": {
       "label": "정렬",
+      "upcoming": "진행 중 · 마감 임박",
       "volume": "거래량",
       "newest": "최신순",
       "ending": "마감 임박",
@@ -1274,6 +1276,100 @@
         "unrecognized": "X 링크를 읽을 수 없습니다",
         "empty": "X 링크를 붙여넣으세요"
       }
+    }
+  },
+  "oracle": {
+    "kicker": "실시간 오라클",
+    "title": "모든 마켓을 등록 즉시 온체인으로 확인하세요",
+    "sub": "마켓이 제출되면 바로 여기에 나타나요. 생성자의 보증금 송금부터 Solana의 pm-AMM 마켓, 오라클의 측정값, 온체인 memo 기록, 최종 정산까지 모든 단계가 트랜잭션으로 연결돼요.",
+    "stat": {
+      "listed": "등록",
+      "onchain": "온체인",
+      "queued": "대기 중",
+      "readings": "측정값",
+      "records": "Memo 기록",
+      "anchor": "최근 앵커"
+    },
+    "keeper": "오라클 지갑",
+    "lastAnchor": "최근 체인 앵커",
+    "yours": {
+      "pending": "마켓이 제출됐어요. 오라클이 Solana에 등록하는 중이에요",
+      "live": "마켓이 온체인에 올라갔어요",
+      "open": "마켓 열기",
+      "dismiss": "닫기"
+    },
+    "stage": {
+      "all": "전체",
+      "submitted": "대기 중",
+      "trading": "거래 중",
+      "measuring": "측정 중",
+      "settled": "정산됨",
+      "rejected": "거절됨"
+    },
+    "platform": {
+      "all": "전체"
+    },
+    "search": "제목, 채널, 지갑, PDA, #번호로 검색",
+    "empty": "이 필터에 맞는 마켓이 아직 없어요.",
+    "more": "더 보기 ({{n}}개 남음)",
+    "listed": "{{t}} 등록",
+    "pending": "대기",
+    "step": {
+      "submitted": "제출",
+      "onchain": "온체인",
+      "trading": "거래",
+      "measuring": "측정",
+      "settled": "정산"
+    },
+    "proof": {
+      "bond": "보증금 tx",
+      "byHypeline": "Hypeline 등록",
+      "createTx": "생성 tx",
+      "queued": "대기 중",
+      "retrying": "재시도 중",
+      "resolveTx": "정산 tx",
+      "refunded": "환불됨"
+    },
+    "fact": {
+      "source": "데이터 소스",
+      "readings": "측정값",
+      "progress": "현재 / 목표",
+      "integrity": "무결성",
+      "head": "체인 헤드",
+      "records": "온체인 기록",
+      "bond": "생성자 보증금",
+      "pool": "초기 유동성"
+    },
+    "bond": {
+      "held": "보관 중",
+      "refunded": "반환됨",
+      "slashed": "몰수됨",
+      "none": "—"
+    },
+    "kind": {
+      "terms": "조건",
+      "measured": "측정",
+      "proposed": "결과 제안",
+      "vote_opened": "투표 시작",
+      "vote_closed": "투표 종료",
+      "vote_cancelled": "투표 취소",
+      "resolved": "정산",
+      "refunded": "환불",
+      "bond_slashed": "보증금 몰수",
+      "creator_mission": "크리에이터 보상"
+    },
+    "feed": "오라클 활동",
+    "event": {
+      "listed": "{{who}} 님이 등록",
+      "record": "온체인 기록: {{kind}}",
+      "anchor": "측정 체인 {{n}}개 앵커"
+    },
+    "how": {
+      "title": "직접 검증하는 방법",
+      "1": "보증금과 생성 수수료는 금고로 가는 한 번의 송금이에요. 보증금 tx를 열어 보세요.",
+      "2": "Keeper가 pm-AMM 마켓을 만들어요. PDA가 Solana의 마켓 계정이에요.",
+      "3": "모든 측정값은 SHA-256으로 연결되고, 체인 헤드는 매시간 Solana에 앵커돼요.",
+      "4": "조건·측정·결과는 memo 기록이에요. 해시를 다시 계산해 Solscan과 비교해 보세요."
     }
   }
 }

@@ -64,3 +64,6 @@ export const DUEL_THRESHOLD = 1;
 export const X_POST_PREFIX = "xt_";
 export const X_ACCOUNT_PREFIX = "xu_";
 export const isXTargetId = (id: string) => id.startsWith(X_POST_PREFIX) || id.startsWith(X_ACCOUNT_PREFIX);
+
+/** The counter is already at or past the target (a head-to-head has no fixed target). */
+export const reachedTarget = (m: { type: string; current: number; threshold: number }) => !isDuel(m.type as never) && m.current >= m.threshold;

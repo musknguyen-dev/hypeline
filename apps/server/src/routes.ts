@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { oracleFeed } from "./oracle";
 import { z } from "zod";
 import { createRequire } from "node:module";
 import {
@@ -169,7 +170,7 @@ api.get("/markets", (c) => {
 api.get("/markets/page", (c) => {
   const q = c.req.query();
   const filter = (MARKET_FILTERS as readonly string[]).includes(q.filter ?? "") ? (q.filter as MarketFilter) : "all";
-  const sort = (MARKET_SORTS as readonly string[]).includes(q.sort ?? "") ? (q.sort as MarketSort) : "volume";
+  const sort = (MARKET_SORTS as readonly string[]).includes(q.sort ?? "") ? (q.sort as MarketSort) : "upcoming";
   const offset = Math.max(0, Math.floor(Number(q.offset) || 0));
   const limit = Math.min(48, Math.max(1, Math.floor(Number(q.limit) || 12)));
   c.header("Cache-Control", "public, max-age=5, stale-while-revalidate=20");
@@ -329,6 +330,22 @@ api.get("/transparency", async (c) => {
     records: { ...recordStats(), recent: recentRecords(30) },
     anchors,
   });
+});
+
+/** Oracle feed: every listing as soon as it is submitted, with its on-chain footprint. */
+api.get("/oracle", (c) => {
+  const q = c.req.query();
+  c.header("Cache-Control", "no-store");
+  return c.json(
+    oracleFeed({
+      stage: q.stage,
+      platform: q.platform,
+      q: q.q?.slice(0, 80),
+      id: Number(q.id) || undefined,
+      offset: Math.max(0, Math.floor(Number(q.offset) || 0)),
+      limit: Math.min(50, Math.max(1, Math.floor(Number(q.limit) || 20))),
+    }),
+  );
 });
 
 /** Creator leaderboard: channels by missions hit and rewards earned. */
