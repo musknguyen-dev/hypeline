@@ -1,6 +1,6 @@
 # Hypeline
 
-**Prediction markets on rising YouTube creators, priced by the pm-AMM on Solana, settled by an oracle built to catch fake views.**
+**Prediction markets on rising YouTube and X creators, priced by the pm-AMM on Solana, settled by an oracle built to catch fake views, likes and followers.**
 
 > *Will this video reach 1M views by Friday? Will this channel hit 100K subscribers this month?*
 > Trade YES/NO; the price is the market's chance. Hackathon build: Solana devnet with test mUSDC.
@@ -23,6 +23,8 @@ Creator-growth markets today only cover mega creators (MrBeast view counts on Po
 | Area | Details |
 |---|---|
 | Market types | **Video views** (one video ≥ target), **Channel subscribers** (3 s.f., as YouTube rounds them), **Channel total views** (exact lifetime views; huge, so faking them is uneconomic), **Head-to-head** (video A vs video B: YES if A has more views at the deadline, after both are audited; settled on the margin A − B, a removed B means YES, a removed A means NO, bought views on either side trigger the vote) |
+| X markets | **Post likes / reposts / views** and **account followers** for any X post or account, no paid API. Each round reads the post from FxTwitter **and** X's syndication endpoint; a post only counts as deleted when both agree. Adaptive cadence: 5 min for posts under 6 h old, 10 min under 24 h, 15 min after, 5 min for every market in its final hour. The value at the deadline is interpolated between the readings around it. X integrity checks: engagement mix, reach (likes or views moving alone), purges, two-source mismatch, follower spikes. Media thumbnails, or a post card for text posts |
+| Oracle page | `/oracle`: every listing appears the moment it is submitted, with its pipeline (bond tx → pm-AMM market + create tx → trading → measuring → resolve tx), data source, readings, snapshot-chain head, integrity score, memo records, bond and pool seed. Live event feed of listings, memo records and hourly anchors. Listers land there right after creating a market |
 | Multi-outcome | Markets on the same question (same video/channel and type, or the same head-to-head pair) are grouped as "other milestones / deadlines" on each market page: best 3 first, "show all" reveals 10 at a time, more than 20 open the search page. Each market page also lists related markets from the same creator(s) |
 | Trading | pm-AMM (Paradigm 2024) via `@pm-amm/sdk`; exact quotes with the official helpers; buy/sell/claim; per-wallet payout cap |
 | Order book | Polymarket-style hybrid CLOB. Users sign orders (free, no gas); a Rust matching engine (`engine/`) matches with price-time priority; the keeper settles every match in ONE atomic Solana transaction through capped SPL delegate allowances (exact signed prices, no slippage). Market orders route to the cheaper of the book and pm-AMM, so a sell always fills; a YES seller and a NO seller are matched by redeeming the pair. New markets show the pool as "AMM" depth from the first second. 1% taker fee on book fills, 0% maker |
